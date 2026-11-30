@@ -13,7 +13,7 @@ import numpy as np
 from app_calc import app_calc
 from channel_sim import Channel, channel_params
 from composite_alphabet import create_alphabet, get_weights, composite_encode
-from ldpc import make_ldpc, ldpc_encode, ldpc_decode
+from old_ldpc import make_ldpc, ldpc_encode, ldpc_decode
 
 
 # ---------------------------------------------------------------------------
