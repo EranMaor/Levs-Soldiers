@@ -13,8 +13,8 @@ def get_weights(name):
     return np.array(WEIGHTS[name], dtype=float)
 
 
-def create_alphabet(w):
-    # Returns Theta as an m x 4 matrix
+def create_alphabet(w, z=4):
+    # Returns Theta as an m x z (base size) matrix
     # Different base combinations can produce the same vector (e.g. w42), those are merged,
     # so m is the number of distinct vectors.
     w = np.asarray(w, dtype=float)
@@ -23,13 +23,13 @@ def create_alphabet(w):
         raise ValueError(f"weights must sum to 1 (got {w.sum():.12f})")
     L = len(w)
 
-    bases = np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]])
+    bases = np.eye(z, dtype=int)
     base_combos = itertools.product(bases, repeat=L)
 
     Theta = []
     seen = set()
     for e in base_combos:
-        theta = np.zeros(4)
+        theta = np.zeros(z)
         for l in range(L):
             theta += w[l] * e[l]
         key = tuple(np.round(theta, 9))
@@ -43,15 +43,17 @@ def create_alphabet(w):
 def composite_encode(THETA, symbols, r, rng=None):
     # Synthesis of r strands from composite symbols (paper Eq. 12).
     # symbols : length-n list/array of row indices into THETA (0-based)
-    # returns : r x n array with entries in 0..3; each letter is drawn from that position's recipe
+    # returns : r x n array with entries in 0..z-1; each letter is drawn from that position's recipe
     if rng is None:
         rng = np.random.default_rng()
     THETA = np.asarray(THETA, dtype=float)
     symbols = np.asarray(symbols, dtype=int)
     n = len(symbols)
-    cum = np.cumsum(THETA[symbols], axis=1)          # n x 4
+    cum = np.cumsum(THETA[symbols], axis=1)          # n x z (base size)
     U = rng.random((r, n))
-    X = (U > cum[:, 0]).astype(int) + (U > cum[:, 1]).astype(int) + (U > cum[:, 2]).astype(int)
+    # Base index is how many cutoffs the random number passes.
+    # The last cutoff is 1, and U is in [0, 1), so that cutoff is left out.
+    X = (U[:, :, None] > cum[None, :, :-1]).sum(axis=2)
     return X
 
 

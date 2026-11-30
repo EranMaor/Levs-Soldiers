@@ -1,8 +1,8 @@
 """Plot Fig. 8 (mutual information) and Figs. 13-14 (BLER).
 
 Run:
-    python plots.py mi --mode smoke     # tiny check, writes results/fig8_mutual_information.png
-    python plots.py mi --mode quick     # rough curves (tens of minutes to hours)
+    python plots.py mi --mode smoke          # tiny check, writes results/fig8_mutual_information.png
+    python plots.py mi --mode quick --z 5    # same figure with 5 bases (channel 1 is skipped)
     python plots.py bler --mode smoke   # one BLER point, writes results/fig13_bler.png and fig14
     python plots.py bler --mode quick
     python plots.py all --mode quick
@@ -17,6 +17,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+from composite_alphabet import create_alphabet, get_weights
 from experiments import get_cfg, mi_curve, bler_curve
 
 
@@ -51,27 +52,37 @@ def _save(fig, cfg, name):
     print(f"saved {path}")
 
 
-def fig8_mutual_information(cfg):
-    """Paper Fig. 8: I(C;U) vs alpha for CH-1..5, alphabet w41."""
+def fig8_mutual_information(cfg, z=4):
+    """I(C;U) vs alpha for CH-1..5, alphabet w41. z is the number of bases."""
+    rate = np.log2(len(create_alphabet(get_weights("w41"), z)))
     fig, axes = plt.subplots(3, 2, figsize=(8.5, 10))
     axes = axes.ravel()
+    legend_ax = None
     for ch in range(1, 6):
         ax = axes[ch - 1]
+        if ch == 1 and z != 4:
+            ax.set_title("CH-1: 4 bases only")
+            ax.axis("off")
+            continue
         for k, r in enumerate(cfg.mi.r_list):
             color, marker = _style(k)
-            I = mi_curve(cfg, ch, "w41", r, cfg.mi.alphas)
+            I = mi_curve(cfg, ch, "w41", r, cfg.mi.alphas, z)
             ax.plot(cfg.mi.alphas, I, "-" + marker, color=color, markersize=5, label=f"r={r}")
         ax.set_xlim(0, 1.4)
-        ax.set_ylim(0, 7)
+        ax.set_ylim(0, 7 if z == 4 else rate)
         ax.grid(True)
         ax.set_title(TITLES[ch - 1])
         ax.set_xlabel("Error scale alpha")
         ax.set_ylabel("Mutual information (bit)")
+        if legend_ax is None:
+            legend_ax = ax
     axes[5].axis("off")
-    handles, labels = axes[0].get_legend_handles_labels()
-    axes[5].legend(handles, labels, loc="center left", title="sequencing depth")
+    if legend_ax is not None:
+        handles, labels = legend_ax.get_legend_handles_labels()
+        axes[5].legend(handles, labels, loc="center left", title="sequencing depth")
     fig.tight_layout()
-    _save(fig, cfg, "fig8_mutual_information")
+    name = "fig8_mutual_information" if z == 4 else f"fig8_mutual_information_z{z}"
+    _save(fig, cfg, name)
 
 
 def _plot_bler(ax, S, color, linestyle):
@@ -131,12 +142,13 @@ def main():
     parser = argparse.ArgumentParser(description="Plot mutual information and BLER curves")
     parser.add_argument("which", choices=["mi", "bler", "all"], help="which figures to run")
     parser.add_argument("--mode", default="smoke", choices=["smoke", "quick", "full"])
+    parser.add_argument("--z", type=int, default=4, help="number of bases for the mutual information figure")
     args = parser.parse_args()
     cfg = get_cfg(args.mode)
-    print(f"mode={args.mode}  n={cfg.n}  cache={cfg.cache_dir}")
+    print(f"mode={args.mode}  n={cfg.n}  z={args.z}  cache={cfg.cache_dir}")
     if args.which in ("mi", "all"):
-        print("== Fig. 8 mutual information (w41) ==")
-        fig8_mutual_information(cfg)
+        print(f"== Fig. 8 mutual information (w41, z={args.z}) ==")
+        fig8_mutual_information(cfg, args.z)
     if args.which in ("bler", "all"):
         print("== Figs. 13-14 BLER (w41, CH-1) ==")
         fig13_14_bler(cfg)

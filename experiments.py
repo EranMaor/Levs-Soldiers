@@ -110,7 +110,8 @@ def sim_mi_point(THETA, chan, alpha, r, n_words, n, rng=None):
     """Estimate I(C;U) (bits/symbol) for one operating point. No outer code."""
     if rng is None:
         rng = np.random.default_rng()
-    cp = channel_params(chan, alpha, n)
+    z = THETA.shape[1]
+    cp = channel_params(chan, alpha, n, z)
     m = len(THETA)
     prior = np.full((n, m), 1.0 / m)
     c_true = np.empty((n_words, n), dtype=np.int32)
@@ -133,13 +134,14 @@ def sim_mi_point(THETA, chan, alpha, r, n_words, n, rng=None):
     return I, float(times.mean())
 
 
-def mi_curve(cfg, chan, wname, r, alphas=None):
-    """I(C;U) versus alpha for one (channel, weight vector, r). Caches each point."""
+def mi_curve(cfg, chan, wname, r, alphas=None, z=4):
+    """I(C;U) versus alpha for one (channel, weight vector, r, base count). Caches each point."""
     if alphas is None:
         alphas = cfg.mi.alphas
     alphas = np.asarray(alphas, dtype=float)
-    THETA = create_alphabet(get_weights(wname))
-    cache = Path(cfg.cache_dir) / f"mi_ch{chan}_{wname}_r{r}_w{cfg.mi.n_words}.npz"
+    THETA = create_alphabet(get_weights(wname), z)
+    ztag = "" if z == 4 else f"_z{z}"
+    cache = Path(cfg.cache_dir) / f"mi_ch{chan}_{wname}_r{r}_w{cfg.mi.n_words}{ztag}.npz"
 
     saved_alphas = np.array([], dtype=float)
     saved_I = np.array([], dtype=float)
@@ -159,7 +161,7 @@ def mi_curve(cfg, chan, wname, r, alphas=None):
         saved_alphas = np.append(saved_alphas, alpha)
         saved_I = np.append(saved_I, I[k])
         np.savez(cache, alphas=saved_alphas, I=saved_I)
-        print(f"  CH-{chan} {wname} r={r:3d} alpha={alpha:.2f}  "
+        print(f"  CH-{chan} {wname} z={z} r={r:3d} alpha={alpha:.2f}  "
               f"I={I[k]:.3f} bit  ({time.perf_counter() - t0:.0f} s)")
     return I
 

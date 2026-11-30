@@ -1,7 +1,7 @@
 import numpy as np
-def app_calc(Y, THETA, a_priori_probs, p_ins, p_del, Dmin, Dmax, p_sub=np.eye(4)):
+def app_calc(Y, THETA, a_priori_probs, p_ins, p_del, Dmin, Dmax, p_sub=np.eye(4)): # remember to change p_sub to np.eye(z)
     # Y = list of all received dna strands
-    # Theta = m x 4 matrix, one composite symbol vector per row, list of all possible composite symbols
+    # Theta = m x z (base size) matrix, one composite symbol vector per row, list of all possible composite symbols
     # a_priori_probs = n x m prior over the composite symbols at each position
     # p_sub[y, x] = p(read y | written x)
     # Arrays are indexed [read t, position i, drift state d - Dmin, base x], so every loop over
@@ -13,6 +13,7 @@ def app_calc(Y, THETA, a_priori_probs, p_ins, p_del, Dmin, Dmax, p_sub=np.eye(4)
     r = len(Y)
     n = len(a_priori_probs)
     m = len(THETA)
+    z = len(THETA[0])
     D = np.arange(Dmin, Dmax + 1)
     ND = len(D)
 
@@ -25,12 +26,12 @@ def app_calc(Y, THETA, a_priori_probs, p_ins, p_del, Dmin, Dmax, p_sub=np.eye(4)
     # stay: one read symbol at i + d_i,  insertion: two symbols,  deletion: none (no x dependence)
     PAD = max(-Dmin, Dmax) + 2
     width = max(max(len(read) for read in Y), n) + 2 * PAD + 2
-    read_probs = np.zeros((r, width, 4))   # read_probs[t, j + PAD, x] = p_sub[y_t[j], x], zero outside the strand
+    read_probs = np.zeros((r, width, z))   # read_probs[t, j + PAD, x] = p_sub[y_t[j], x], zero outside the strand
     for t in range(r):
         read = np.asarray(Y[t], dtype=int)
         read_probs[t, PAD:PAD + len(read)] = p_sub[read]
     read_index = np.arange(n)[:, None] + D[None, :] + PAD            # n x ND, index i + d (padded)
-    phi_stay = (p_stay[None, :, None] * read_probs[:, read_index]).transpose(1, 0, 2, 3)   # n x r x ND x 4
+    phi_stay = (p_stay[None, :, None] * read_probs[:, read_index]).transpose(1, 0, 2, 3)   # n x r x ND x z
     phi_ins = (p_up[None, :, None] * read_probs[:, read_index]
                * read_probs[:, read_index + 1]).transpose(1, 0, 2, 3)
     phi_del = p_down                                                                     # ND
@@ -69,7 +70,7 @@ def app_calc(Y, THETA, a_priori_probs, p_ins, p_del, Dmin, Dmax, p_sub=np.eye(4)
         peak = M_theta_chi.max(axis=0)
         peak[peak == 0] = 1.0
         M_theta_chi /= peak
-        return THETA.T @ M_theta_chi        # M_x_phi, 4 x r
+        return THETA.T @ M_theta_chi        # M_x_phi, z x r
 
     def gains(i, M_x_phi):
         # gain = how well each move (stay / insertion / deletion) from drift d fits the read, given the letter guess M_x_phi
