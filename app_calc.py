@@ -1,147 +1,162 @@
 import numpy as np
-def app_calc(Y, THETA, a_priori_probs, p_ins, p_del, Dmin, Dmax, p_sub=np.eye(4)): # remember to change p_sub to np.eye(z)
-    # Y = list of all received dna strands
-    # Theta = m x z (base size) matrix, one composite symbol vector per row, list of all possible composite symbols
-    # a_priori_probs = n x m prior over the composite symbols at each position
-    # p_sub[y, x] = p(read y | written x)
-    # Arrays are indexed [read t, position i, drift state d - Dmin, base x], so every loop over
-    # t, d and x in Algorithm 1 is a numpy operation and only the loop over i stays.
-    # In the np.einsum index strings: t = read, a = drift state, x = base.
-    THETA = np.asarray(THETA, dtype=float)
-    a_priori_probs = np.asarray(a_priori_probs, dtype=float)
-    p_sub = np.asarray(p_sub, dtype=float)
+
+
+def app_calc(Y, THETA, a_priori_probs, p_ins, p_del, Dmin, Dmax, p_sub=np.eye(4),
+             dtype=np.float64, chunk_bytes=256 * 2**20):
+    # Same inputs/outputs as the original. Extra knobs:
+    #   dtype        = np.float64 (default, matches the original) or np.float32 (about 2x less memory traffic)
+    #   chunk_bytes  = memory budget for the batched final combine step
+    #
+    # Assumes THETA is non-negative (probability-like vectors). Everything that is rescaled is
+    # scale-invariant per read, so results match the original up to floating point rounding.
+    #
+    # Layout: every per-read quantity is stored as [read t, ...] (r x m, r x z), not m x r, so the
+    # leave-one-out cumprods run along axis 0 (vectorised over the contiguous symbol axis) and the
+    # rescaling happens on the small r x z arrays instead of the large r x m ones.
+    THETA = np.asarray(THETA, dtype=dtype)
+    a_priori_probs = np.asarray(a_priori_probs, dtype=dtype)
+    p_sub = np.asarray(p_sub, dtype=dtype)
     r = len(Y)
     n = len(a_priori_probs)
     m = len(THETA)
-    z = len(THETA[0])
+    z = THETA.shape[1]
     D = np.arange(Dmin, Dmax + 1)
     ND = len(D)
 
-    # p(d_next | d) for the three possible moves, as vectors over d
-    p_stay = 1 - p_ins * (D < Dmax) - p_del * (D > Dmin) # staying in the same state
-    p_up = p_ins * (D < Dmax) # moving up to the next state (insertion)
-    p_down = p_del * (D > Dmin) # moving down to the previous state (deletion)
+    p_stay = (1 - p_ins * (D < Dmax) - p_del * (D > Dmin)).astype(dtype)
+    p_up = (p_ins * (D < Dmax)).astype(dtype)
+    p_down = (p_del * (D > Dmin)).astype(dtype)
 
-    # phi(x, d_i, d_i1) for every read, position and drift state.
-    # stay: one read symbol at i + d_i,  insertion: two symbols,  deletion: none (no x dependence)
     PAD = max(-Dmin, Dmax) + 2
     width = max(max(len(read) for read in Y), n) + 2 * PAD + 2
-    read_probs = np.zeros((r, width, z))   # read_probs[t, j + PAD, x] = p_sub[y_t[j], x], zero outside the strand
+    read_probs = np.zeros((r, width, z), dtype=dtype)
     for t in range(r):
         read = np.asarray(Y[t], dtype=int)
         read_probs[t, PAD:PAD + len(read)] = p_sub[read]
-    read_index = np.arange(n)[:, None] + D[None, :] + PAD            # n x ND, index i + d (padded)
-    phi_stay = (p_stay[None, :, None] * read_probs[:, read_index]).transpose(1, 0, 2, 3)   # n x r x ND x z
-    phi_ins = (p_up[None, :, None] * read_probs[:, read_index]
-               * read_probs[:, read_index + 1]).transpose(1, 0, 2, 3)
-    phi_del = p_down                                                                     # ND
+    read_index = np.arange(n)[:, None] + D[None, :] + PAD            # n x ND
 
-    # a read whose length implies a tail drift outside [Dmin, Dmax] can't be explained, so it is ignored
-    # *can't happen with our current implementation
     tail = np.array([len(read) for read in Y]) - n
     valid = (tail >= Dmin) & (tail <= Dmax)
 
-    def shift_down(drift_probs):   # out[:, d] = drift_probs[:, d - 1]
-        out = np.zeros_like(drift_probs)
-        out[:, 1:] = drift_probs[:, :-1]
+    theta_colsum = THETA.sum(axis=0)    # z; (THETA @ x) has a positive entry  <=>  theta_colsum @ x > 0
+
+    # ---- phi terms are built per position (or per chunk), never for all n at once ----
+    def phis(i):
+        base = read_probs[:, read_index[i]]            # r x ND x z
+        nxt = read_probs[:, read_index[i] + 1]
+        return p_stay[None, :, None] * base, p_up[None, :, None] * base * nxt
+
+    def bmv(v, A):
+        # batched vec-mat over reads: v r x ND, A r x ND x z -> r x z (BLAS batched matmul)
+        return np.matmul(v[:, None, :], A)[:, 0, :]
+
+    def shift_down(x):   # out[..., d] = x[..., d - 1]
+        out = np.zeros_like(x)
+        out[..., 1:] = x[..., :-1]
         return out
 
-    def shift_up(drift_probs):     # out[:, d] = drift_probs[:, d + 1]
-        out = np.zeros_like(drift_probs)
-        out[:, :-1] = drift_probs[:, 1:]
+    def shift_up(x):     # out[..., d] = x[..., d + 1]
+        out = np.zeros_like(x)
+        out[..., :-1] = x[..., 1:]
         return out
 
-    def chi_to_theta(M_x_chi):
-        # columns are rescaled to max 1 to avoid underflow, which doesn't change any normalised result
-        M_chi_theta = THETA @ M_x_chi
-        peak = M_chi_theta.max(axis=0)
-        usable = valid & (peak > 0)
-        M_chi_theta[:, ~usable] = 1.0
-        M_chi_theta[:, usable] /= peak[usable]
-        return M_chi_theta
-
-    # needed because we vectorised
-    def theta_to_x(M_chi_theta, i):
-        # leave-one-out product over reads (prefix * suffix products, no division)
-        ones = np.ones((m, 1))
-        prefix = np.cumprod(np.hstack([ones, M_chi_theta[:, :-1]]), axis=1)
-        suffix = np.cumprod(np.hstack([M_chi_theta[:, 1:], ones])[:, ::-1], axis=1)[:, ::-1]
-        M_theta_chi = prefix * suffix * a_priori_probs[i][:, None]
-        peak = M_theta_chi.max(axis=0)
-        peak[peak == 0] = 1.0
-        M_theta_chi /= peak
-        return THETA.T @ M_theta_chi        # M_x_phi, z x r
-
-    def gains(i, M_x_phi):
-        # gain = how well each move (stay / insertion / deletion) from drift d fits the read, given the letter guess M_x_phi
-        # sum over x of phi * M_x_phi for each read and starting drift state, r x ND each
-        letter_probs = M_x_phi.T[:, None, :]
-        gain_stay = (phi_stay[i] * letter_probs).sum(axis=2)
-        gain_ins = (phi_ins[i] * letter_probs).sum(axis=2)
-        gain_del = M_x_phi.sum(axis=0)[:, None] * phi_del[None, :]
-        return gain_stay, gain_ins, gain_del
-
-    def normalise(drift_probs):
-        total = drift_probs.sum(axis=1, keepdims=True)
+    def normalise(x):
+        total = x.sum(axis=1, keepdims=True)
         total[total == 0] = 1.0
-        return drift_probs / total
+        return x / total
 
-    # INBOUND CALC
-    # a_priori_probs is M_psi_theta
+    def chi_to_theta(Mx, Th_T):
+        # Mx: r x z. Rescale on the small array BEFORE the GEMM; Th_T: z x m_active. Returns r x m_active.
+        peak = Mx.max(axis=1)
+        usable = valid & ((Mx @ theta_colsum) > 0)
+        Mx = Mx / np.where(peak > 0, peak, 1.0)[:, None]
+        M = Mx @ Th_T
+        M[~usable] = 1.0
+        return M
 
-    # FORWARD CALC
-    M_d_phi = np.zeros((r, n + 1, ND))
+    def theta_to_x(M, Th_prior):
+        # leave-one-out product over reads (prefix * suffix, no division), then ONE GEMM with the
+        # prior folded into Th_prior (m_active x z). Rescale afterwards on the r x z result.
+        k = M.shape[1]
+        prefix = np.empty((r, k), dtype=dtype)
+        suffix = np.empty((r, k), dtype=dtype)
+        prefix[0] = 1.0
+        suffix[-1] = 1.0
+        if r > 1:
+            np.cumprod(M[:-1], axis=0, out=prefix[1:])
+            suffix[:-1] = np.cumprod(M[:0:-1], axis=0)[::-1]
+        prefix *= suffix
+        Mx = prefix @ Th_prior                          # r x z
+        s = Mx.max(axis=1)
+        s[s == 0] = 1.0
+        return Mx / s[:, None]
+
+    def step_x(Mx, i):
+        # prune symbols with zero prior: they contribute exactly zero to theta_to_x
+        act = np.flatnonzero(a_priori_probs[i] > 0)
+        Th = THETA[act]
+        return theta_to_x(chi_to_theta(Mx, Th.T), Th * a_priori_probs[i, act, None])
+
+    def gains(stay, ins, L):
+        # L: r x z letter guess
+        g_stay = np.matmul(stay, L[:, :, None])[..., 0]
+        g_ins = np.matmul(ins, L[:, :, None])[..., 0]
+        g_del = L.sum(axis=1)[:, None] * p_down[None, :]
+        return g_stay, g_ins, g_del
+
+    # FORWARD
+    M_d_phi = np.zeros((r, n + 1, ND), dtype=dtype)
     M_d_phi[:, 0, -Dmin] = 1.0
-
     for i in range(n):
-        forward_drift = M_d_phi[:, i]
-        M_x_chi = np.einsum('ta,tax->xt', forward_drift,
-                            phi_stay[i] + phi_ins[i] + phi_del[None, :, None])
-        M_x_phi = theta_to_x(chi_to_theta(M_x_chi), i)
+        fd = M_d_phi[:, i]
+        stay, ins = phis(i)
+        Mx = bmv(fd, stay + ins + p_down[None, :, None])
+        L = step_x(Mx, i)
+        gs, gi, gd = gains(stay, ins, L)
+        M_d_phi[:, i + 1] = normalise(fd * gs + shift_down(fd * gi) + shift_up(fd * gd))
 
-        gain_stay, gain_ins, gain_del = gains(i, M_x_phi)
-        # Update forward probabilities incorporating stay, shift down (ins), and shift up (del) transitions
-        M_d_phi[:, i + 1] = normalise(forward_drift * gain_stay
-                                      + shift_down(forward_drift * gain_ins)
-                                      + shift_up(forward_drift * gain_del))
-
-    # BACKWARD CALC
-    M_d_phi_back = np.zeros((r, n + 1, ND))
+    # BACKWARD
+    M_d_phi_back = np.zeros((r, n + 1, ND), dtype=dtype)
     M_d_phi_back[valid, n, tail[valid] - Dmin] = 1.0
     M_d_phi_back[~valid, n] = 1.0 / ND
-
     for i in reversed(range(n)):
-        backward_drift = M_d_phi_back[:, i + 1]
-        backward_drift_up, backward_drift_down = shift_up(backward_drift), shift_down(backward_drift)
-        M_x_chi = (np.einsum('ta,tax->xt', backward_drift, phi_stay[i])
-                   + np.einsum('ta,tax->xt', backward_drift_up, phi_ins[i])
-                   + (backward_drift_down * phi_del[None, :]).sum(axis=1)[None, :])
-        M_x_phi = theta_to_x(chi_to_theta(M_x_chi), i)
+        bd = M_d_phi_back[:, i + 1]
+        bdu, bdd = shift_up(bd), shift_down(bd)
+        stay, ins = phis(i)
+        Mx = bmv(bd, stay) + bmv(bdu, ins) + (bdd * p_down[None, :]).sum(axis=1)[:, None]
+        L = step_x(Mx, i)
+        gs, gi, gd = gains(stay, ins, L)
+        M_d_phi_back[:, i] = normalise(bd * gs + bdu * gi + bdd * gd)
 
-        gain_stay, gain_ins, gain_del = gains(i, M_x_phi)
-        # Update backward probabilities recursively
-        M_d_phi_back[:, i] = normalise(backward_drift * gain_stay
-                                       + backward_drift_up * gain_ins
-                                       + backward_drift_down * gain_del)
+    # COMBINE: no dependence between positions, so batch chunks of positions into one big GEMM each
+    APP = np.zeros((n, m), dtype=dtype)
+    itemsize = np.dtype(dtype).itemsize
+    c = max(1, int(chunk_bytes // (r * max(m, ND * z) * itemsize)))
+    for i0 in range(0, n, c):
+        i1 = min(n, i0 + c)
+        cc = i1 - i0
+        fd = M_d_phi[:, i0:i1]                              # r x cc x ND
+        bd = M_d_phi_back[:, i0 + 1:i1 + 1]
+        bdu, bdd = shift_up(bd), shift_down(bd)
+        ridx = read_index[i0:i1]                            # cc x ND
+        base = read_probs[:, ridx]                          # r x cc x ND x z
+        nxt = read_probs[:, ridx + 1]
+        A = (base * (p_stay * bd)[..., None]
+             + base * nxt * (p_up * bdu)[..., None]
+             + (p_down * bdd)[..., None])
+        Mx = np.matmul(fd.reshape(-1, 1, ND), A.reshape(-1, ND, z))[:, 0, :]   # (r*cc) x z
 
-    # Combine forward and backward probability estimates to compute final app
-    APP = np.zeros((n, m))
-    for i in range(n):
-        forward_drift = M_d_phi[:, i]
-        backward_drift = M_d_phi_back[:, i + 1]
-        backward_drift_up, backward_drift_down = shift_up(backward_drift), shift_down(backward_drift)
-        M_x_chi = np.einsum('ta,tax->xt', forward_drift,
-                            phi_stay[i] * backward_drift[:, :, None]
-                            + phi_ins[i] * backward_drift_up[:, :, None]
-                            + (phi_del[None, :] * backward_drift_down)[:, :, None])
-        M_chi_theta = chi_to_theta(M_x_chi)
-
-        # Sum log probabilities across reads (extrinsic product excluding current read's prior influence)
+        peak = Mx.max(axis=1)
+        usable = np.broadcast_to(valid[:, None], (r, cc)).reshape(-1) & ((Mx @ theta_colsum) > 0)
+        Mct = (Mx / np.where(peak > 0, peak, 1.0)[:, None]) @ THETA.T          # (r*cc) x m, one big GEMM
         with np.errstate(divide='ignore'):
-            log_psi = np.log(M_chi_theta).sum(axis=1)
-        peak = log_psi.max()
-        if np.isfinite(peak):
-            M_theta_psi = np.exp(log_psi - peak)
-            APP[i] = M_theta_psi / M_theta_psi.sum()
+            np.log(Mct, out=Mct)
+        Mct[~usable] = 0.0                                  # unusable reads contribute log(1) = 0
+        log_psi = Mct.reshape(r, cc, m).sum(axis=0)         # cc x m
+        pk = log_psi.max(axis=1)
+        ok = np.isfinite(pk)
+        if ok.any():
+            e = np.exp(log_psi[ok] - pk[ok, None])
+            APP[i0:i1][ok] = e / e.sum(axis=1, keepdims=True)
 
     return APP
