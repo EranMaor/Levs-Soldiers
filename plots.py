@@ -4,6 +4,7 @@ Run:
     python plots.py mi --mode smoke          # tiny check, writes results/fig8_mutual_information.png
     python plots.py mi --mode quick --z 5    # same figure with 5 bases (channel 1 is skipped)
     python plots.py bler --mode smoke   # one BLER point, writes results/fig13_bler.png and fig14
+    python plots.py bler --mode figure  # binary LDPC, 2048 symbols, 16 words of 128
     python plots.py bler --mode quick
     python plots.py all --mode quick
 """
@@ -110,12 +111,14 @@ def fig13_14_bler(cfg):
             _plot_bler(ax, S, color, ls)
             ax.plot([], [], ls, color=color, label=f"M={M}, r={r}")
     ax.set_yscale("log")
-    ax.set_xlim(0.2, 1.4)
-    ax.set_ylim(1e-5, 1)
+    ax.set_xlim(float(np.min(cfg.bler.alphas)) - 0.05, float(np.max(cfg.bler.alphas)) + 0.05)
+    ax.set_ylim(0.5 / cfg.bler.max_blocks, 1)
     ax.grid(True, which="both")
     ax.set_xlabel("Error scale alpha")
     ax.set_ylabel("Block error rate (BLER)")
-    ax.set_title("BLER vs error scale (solid: largest r, dashed: smaller r)")
+    ax.set_title(f"GF(256) LDPC, {cfg.N} symbols (solid: largest r, dashed: smaller r)")
+    ax.plot([], [], linestyle="none", marker="v", color="0.4",
+            label="no errors, drawn at 1/blocks")
     ax.legend(loc="lower right")
     fig.tight_layout()
     _save(fig, cfg, "fig13_bler")
@@ -127,12 +130,14 @@ def fig13_14_bler(cfg):
         _plot_bler(ax, S, color, "-")
         ax.plot([], [], "-", color=color, label=f"r={r}")
     ax.set_yscale("log")
-    ax.set_xlim(0.2, 1.4)
-    ax.set_ylim(1e-5, 1)
+    ax.set_xlim(float(np.min(cfg.bler.alphas)) - 0.05, float(np.max(cfg.bler.alphas)) + 0.05)
+    ax.set_ylim(0.5 / cfg.bler.max_blocks, 1)
     ax.grid(True, which="both")
     ax.set_xlabel("Error scale alpha")
     ax.set_ylabel("Block error rate (BLER)")
-    ax.set_title("BLER vs error scale, M = 768")
+    ax.set_title(f"GF(256) LDPC, {cfg.N} symbols, M = 768")
+    ax.plot([], [], linestyle="none", marker="v", color="0.4",
+            label="no errors, drawn at 1/blocks")
     ax.legend(loc="lower right")
     fig.tight_layout()
     _save(fig, cfg, "fig14_bler_vs_r")
@@ -141,9 +146,15 @@ def fig13_14_bler(cfg):
 def main():
     parser = argparse.ArgumentParser(description="Plot mutual information and BLER curves")
     parser.add_argument("which", choices=["mi", "bler", "all"], help="which figures to run")
-    parser.add_argument("--mode", default="smoke", choices=["smoke", "quick", "full"])
+    parser.add_argument("--mode", default="smoke", choices=["smoke", "quick", "figure", "full"])
     parser.add_argument("--z", type=int, default=4, help="number of bases for the mutual information figure")
     args = parser.parse_args()
+    if args.mode == "figure":
+        if args.which == "mi":
+            parser.error("figure mode is the binary block-error run, not the mutual-information figure")
+        from ldpc_binary import plot_figure
+        plot_figure()
+        return
     cfg = get_cfg(args.mode)
     print(f"mode={args.mode}  n={cfg.n}  z={args.z}  cache={cfg.cache_dir}")
     if args.which in ("mi", "all"):
