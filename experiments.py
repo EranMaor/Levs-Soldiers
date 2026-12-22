@@ -13,7 +13,7 @@ import numpy as np
 from app_calc import app_calc
 from channel_sim import Channel, channel_params
 from composite_alphabet import create_alphabet, get_weights, composite_encode
-from old_ldpc import make_ldpc, ldpc_encode, ldpc_decode
+from ldpc_nb import make_ldpc, ldpc_encode, ldpc_decode
 
 
 # ---------------------------------------------------------------------------
@@ -173,22 +173,24 @@ def mi_curve(cfg, chan, wname, r, alphas=None, z=4):
 def sim_concat_block(code, THETA, cp, r, n, max_rounds=20, max_iter_outer=20, rng=None):
     """One block of the concatenated scheme (Fig. 1 / Table 4).
 
-    random info -> LDPC encode over GF(256) -> N/n inner words -> composite
+    random info -> LDPC encode over GF(q) -> N/n inner words -> composite
     synthesis (r strands each) -> IDS channel -> iterate:
       inner APP (app_calc) -> outer FFT-SPA -> extrinsic feedback as inner prior
     Stops when the outer syndrome is zero or after max_rounds rounds.
+    q is the field size, and it must match the alphabet size.
     """
     if rng is None:
         rng = np.random.default_rng()
     N = int(code["N"])
     m = len(THETA)
+    q = int(code["q"]) if "q" in code else 256
     W = N // n
     if N % n != 0:
         raise ValueError(f"N={N} must be divisible by n={n}")
-    if m != 256:
-        raise ValueError("concatenated scheme expects |Theta|=256 (w41) to match GF(256)")
+    if m != q:
+        raise ValueError(f"concatenated scheme expects |Theta|={q} to match GF({q}), got {m}")
 
-    info = rng.integers(0, 256, size=int(code["K"]))
+    info = rng.integers(0, q, size=int(code["K"]))
     c = ldpc_encode(code, info)
 
     Ys = []
@@ -212,7 +214,7 @@ def sim_concat_block(code, THETA, cp, r, n, max_rounds=20, max_iter_outer=20, rn
                 Ys[w], THETA, prior[w * n:(w + 1) * n],
                 cp["p_ins"], cp["p_del"], cp["Dmin"], cp["Dmax"], cp["p_sub"],
             ))
-        gamma = np.vstack(G)                    # N x 256
+        gamma = np.vstack(G)                    # N x alphabet size
         tin += time.perf_counter() - t0
 
         t0 = time.perf_counter()
@@ -296,22 +298,64 @@ def bler_curve(cfg, M, r, alphas=None):
 # Smoke / wiring test
 # ---------------------------------------------------------------------------
 
-if __name__ == "__main__":
-    cfg = get_cfg("smoke")
-    print("== MI smoke (CH-1, w41, r=30, alpha=0, small n) ==")
-    THETA = create_alphabet(get_weights("w41"))
-    # shorter word for a fast wiring check; paper uses n=128
-    I, tword = sim_mi_point(THETA, chan=1, alpha=0.0, r=30, n_words=4, n=32,
+def smoke_binary_superposition(cfg=None):
+    """Small non-binary test on a 2-letter superposition alphabet.
+
+    z=2 letters, weight vector w41, so |Theta|=16. The outer code is LDPC
+    over GF(16). Channel 1 is DNA-only, so this uses the IDS channel (CH-5).
+    """
+    if cfg is None:
+        cfg = get_cfg("smoke")
+    z = 2
+    THETA = create_alphabet(get_weights("w41"), z)
+    q = len(THETA)
+    print(f"== binary superposition alphabet: z={z}, w41, |Theta|={q} ==")
+    for i, row in enumerate(THETA):
+        print(f"  {i:2d}: [{row[0]:.3f}, {row[1]:.3f}]")
+
+    # 30 reads is enough for the 256-symbol DNA alphabet, but several of the
+    # 16 binary mixtures sit close together, so this smoke test uses 50 reads.
+    print("== MI smoke (CH-5, w41, z=2, r=50, alpha=0.2, n=32) ==")
+    I, tword = sim_mi_point(THETA, chan=5, alpha=0.2, r=50, n_words=4, n=32,
                             rng=np.random.default_rng(0))
     print(f"  I={I:.3f} bit/symbol  ({tword:.2f} s/word)")
 
-    print("== concat smoke (small LDPC, one block) ==")
-    # N=256, n=64 -> 4 inner words; much faster than paper N=2048
-    code = make_ldpc(256, 128, dv=2, seed=1, cache_dir=cfg.cache_dir)
-    cp = channel_params(1, 0.3, n=64)
-    res = sim_concat_block(code, THETA, cp, r=30, n=64,
+    print("== concat smoke (GF(16) LDPC, one block) ==")
+    n = 32
+    N = 64
+    code = make_ldpc(N, 32, dv=2, seed=1, cache_dir=cfg.cache_dir, q=q)
+    cp = channel_params(5, 0.2, n=n, z=z)
+    res = sim_concat_block(code, THETA, cp, r=50, n=n,
                            max_rounds=10, max_iter_outer=20,
                            rng=np.random.default_rng(1))
-    print(f"  err={res['err']} rounds={res['rounds']} "
-          f"symerr={res['symerr']} tin={res['tin']:.1f}s tout={res['tout']:.1f}s")
-    print("Done.")
+    print(f"  q={int(code['q'])} K={int(code['K'])} err={res['err']} "
+          f"rounds={res['rounds']} symerr={res['symerr']} "
+          f"tin={res['tin']:.1f}s tout={res['tout']:.1f}s")
+    return res
+
+
+if __name__ == "__main__":
+    import sys
+
+    if len(sys.argv) > 1 and sys.argv[1] == "binary":
+        smoke_binary_superposition()
+        print("Done.")
+    else:
+        cfg = get_cfg("smoke")
+        print("== MI smoke (CH-1, w41, r=30, alpha=0, small n) ==")
+        THETA = create_alphabet(get_weights("w41"))
+        # shorter word for a fast wiring check; paper uses n=128
+        I, tword = sim_mi_point(THETA, chan=1, alpha=0.0, r=30, n_words=4, n=32,
+                                rng=np.random.default_rng(0))
+        print(f"  I={I:.3f} bit/symbol  ({tword:.2f} s/word)")
+
+        print("== concat smoke (small LDPC, one block) ==")
+        # N=256, n=64 -> 4 inner words; much faster than paper N=2048
+        code = make_ldpc(256, 128, dv=2, seed=1, cache_dir=cfg.cache_dir)
+        cp = channel_params(1, 0.3, n=64)
+        res = sim_concat_block(code, THETA, cp, r=30, n=64,
+                               max_rounds=10, max_iter_outer=20,
+                               rng=np.random.default_rng(1))
+        print(f"  err={res['err']} rounds={res['rounds']} "
+              f"symerr={res['symerr']} tin={res['tin']:.1f}s tout={res['tout']:.1f}s")
+        print("Done.")
