@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 945" width="1440" height="945">
+<title>How the pruning cutoff affects decoding at 50 reads</title>
+<desc>800 matched blocks   /   100 per error scale from α = 0.60 to 0.95   /   posterior feedback   /   N = 2,048   /   M = 768</desc>
+<rect width="100%" height="100%" fill="white"/>
+<text x="46" y="49" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="#152F45">How the pruning cutoff affects decoding at 50 reads</text>
+<text x="47" y="92" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#4A6276">800 matched blocks   /   100 per error scale from α = 0.60 to 0.95   /   posterior feedback   /   N = 2,048   /   M = 768</text>
+<polyline points="46.00,125.00 1394.00,125.00" fill="none" stroke="#D7E2EA" stroke-width="1"/>
+<text x="48" y="166" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#152F45">Decoder</text>
+<text x="265" y="166" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#152F45">Block error rate</text>
+<text x="669" y="166" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#152F45">Total decoder time</text>
+<text x="1177" y="166" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#152F45">Excluded</text>
+<text x="1336" y="166" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#152F45">Rounds</text>
+<text x="48" y="201" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#4A6276">Cutoff policy</text>
+<text x="265" y="201" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#4A6276">Failed blocks in parentheses</text>
+<rect x="669" y="193" width="22" height="15" fill="#497CB0"/>
+<text x="701" y="201" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#4A6276">First round</text>
+<rect x="831" y="193" width="22" height="15" fill="#A8C2DB"/>
+<text x="863" y="201" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#4A6276">Retries</text>
+<text x="1177" y="201" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#4A6276">First pass¹</text>
+<text x="1336" y="201" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#4A6276">Per block</text>
+<polyline points="46.00,226.00 1394.00,226.00" fill="none" stroke="#D7E2EA" stroke-width="1"/>
+<rect x="45" y="238" width="1350" height="56" fill="#F4F7FA"/>
+<text x="57" y="266" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#265995">D-APP</text>
+<rect x="265" y="256" width="23.153846153846153" height="20" fill="#265995"/>
+<text x="299.15384615384613" y="266" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">0.875%  (7)</text>
+<rect x="669" y="256" width="173.48462527454583" height="20" fill="#A8C2DB"/>
+<rect x="669" y="256" width="95.90103191786184" height="20" fill="#497CB0"/>
+<text x="853.4846252745458" y="266" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">654.2 s</text>
+<text x="1177" y="266" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#152F45">0.00</text>
+<text x="1336" y="266" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#152F45">1.72</text>
+<text x="57" y="327" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#BD4517">Q97 (original)</text>
+<rect x="265" y="317" width="215.0" height="20" fill="#BD4517"/>
+<text x="491.0" y="327" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">8.125%  (65)</text>
+<rect x="669" y="317" width="295.0" height="20" fill="#A8C2DB"/>
+<rect x="669" y="317" width="92.8255396067431" height="20" fill="#497CB0"/>
+<text x="975.0" y="327" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">1,112.4 s</text>
+<text x="1177" y="327" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#152F45">64.24</text>
+<text x="1336" y="327" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#152F45">3.86</text>
+<rect x="45" y="360" width="1350" height="56" fill="#F4F7FA"/>
+<text x="57" y="388" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#007761">Linear cutoff</text>
+<rect x="265" y="378" width="52.92307692307692" height="20" fill="#007761"/>
+<text x="328.9230769230769" y="388" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">2.000%  (16)</text>
+<rect x="669" y="378" width="172.22025445470047" height="20" fill="#A8C2DB"/>
+<rect x="669" y="378" width="88.60100401731304" height="20" fill="#497CB0"/>
+<text x="852.2202544547005" y="388" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">649.4 s</text>
+<text x="1177" y="388" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#152F45">31.80</text>
+<text x="1336" y="388" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#152F45">2.19</text>
+<text x="57" y="449" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#007761">Q99</text>
+<rect x="265" y="439" width="29.769230769230766" height="20" fill="#007761"/>
+<text x="305.7692307692308" y="449" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">1.125%  (9)</text>
+<rect x="669" y="439" width="156.83901617782166" height="20" fill="#A8C2DB"/>
+<rect x="669" y="439" width="87.52750546927429" height="20" fill="#497CB0"/>
+<text x="836.8390161778217" y="449" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">591.4 s</text>
+<text x="1177" y="449" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#152F45">23.45</text>
+<text x="1336" y="449" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#152F45">2.01</text>
+<rect x="45" y="482" width="1350" height="56" fill="#F4F7FA"/>
+<text x="57" y="510" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#007761">Q99.5</text>
+<rect x="265" y="500" width="19.846153846153847" height="20" fill="#007761"/>
+<text x="295.84615384615387" y="510" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">0.750%  (6)</text>
+<rect x="669" y="500" width="143.80117345305786" height="20" fill="#A8C2DB"/>
+<rect x="669" y="500" width="85.11676049274618" height="20" fill="#497CB0"/>
+<text x="823.8011734530578" y="510" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">542.2 s</text>
+<text x="1177" y="510" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#152F45">12.41</text>
+<text x="1336" y="510" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#152F45">1.84</text>
+<text x="57" y="571" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#007761">Q99.9</text>
+<rect x="265" y="561" width="13.23076923076923" height="20" fill="#007761"/>
+<text x="289.2307692307692" y="571" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">0.500%  (4)</text>
+<rect x="669" y="561" width="138.72059292641728" height="20" fill="#A8C2DB"/>
+<rect x="669" y="561" width="86.73376836238988" height="20" fill="#497CB0"/>
+<text x="818.7205929264173" y="571" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">523.1 s</text>
+<text x="1177" y="571" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#152F45">2.92</text>
+<text x="1336" y="571" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#152F45">1.75</text>
+<rect x="45" y="604" width="1350" height="56" fill="#F4F7FA"/>
+<text x="57" y="632" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#007761">Q99.9 first only</text>
+<rect x="265" y="622" width="125.6923076923077" height="20" fill="#007761"/>
+<text x="401.6923076923077" y="632" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">4.750%  (38)</text>
+<rect x="669" y="622" width="199.9151480842859" height="20" fill="#A8C2DB"/>
+<rect x="669" y="622" width="86.55732637599294" height="20" fill="#497CB0"/>
+<text x="879.9151480842859" y="632" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">753.8 s</text>
+<text x="1177" y="632" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#152F45">2.92</text>
+<text x="1336" y="632" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#152F45">2.55</text>
+<text x="57" y="693" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#007761">Q99.9 retries only</text>
+<text x="276.0" y="693" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">0.000%  (0)</text>
+<rect x="669" y="683" width="159.2945176671835" height="20" fill="#A8C2DB"/>
+<rect x="669" y="683" width="90.52078852881512" height="20" fill="#497CB0"/>
+<text x="839.2945176671835" y="693" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">600.6 s</text>
+<text x="1177" y="693" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#152F45">64.24</text>
+<text x="1336" y="693" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#152F45">2.09</text>
+<polyline points="46.00,730.00 1394.00,730.00" fill="none" stroke="#D7E2EA" stroke-width="1"/>
+<text x="48" y="767" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#4A6276">¹ Mean positions per block where pruning removed the transmitted symbol from the first APP calculation.</text>
+<text x="48" y="804" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#4A6276">Q denotes the calibration percentile. Larger values keep more candidates. The linear rule halves the Q97 minimum weight at 50 reads.</text>
+<text x="48" y="841" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#4A6276">The last two rows use Q97 for every round outside the indicated phase. D-APP evaluates all 256 symbols.</text>
+<text x="48" y="897" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">Time sums separately timed decodes, including failed attempts and LDPC iterations. The same blocks appear in every row.</text>
+</svg>

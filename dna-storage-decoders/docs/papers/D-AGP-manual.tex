@@ -1,0 +1,372 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=.72in,headheight=15pt,headsep=17pt,footskip=28pt]{geometry}
+\usepackage{fontspec,unicode-math}
+\setmainfont{Arial}
+\setmathfont{latinmodern-math.otf}
+\usepackage[table]{xcolor}
+\usepackage{booktabs,tabularx,array}
+\usepackage{amsmath}
+\usepackage{fancyhdr,enumitem,hyperref}
+\usepackage[most]{tcolorbox}
+\definecolor{ink}{HTML}{142E42}
+\definecolor{teal}{HTML}{006D67}
+\definecolor{pale}{HTML}{EFF3F6}
+\definecolor{mint}{HTML}{E4F4F0}
+\hypersetup{colorlinks=true,linkcolor=teal,urlcolor=teal}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\bfseries\color{teal} D-AGP / DECODER MANUAL}
+\fancyhead[R]{\small\color{ink} POSTERIOR FEEDBACK}
+\fancyfoot[L]{\small\color{teal} CH-1 + w41}
+\fancyfoot[R]{\small\thepage}
+\renewcommand{\headrulewidth}{.4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{7pt plus 1pt}
+\setlist{nosep,leftmargin=*}
+\renewcommand{\arraystretch}{1.23}
+\newcommand{\manualpage}[2]{\clearpage\section*{\color{ink}#1}\addcontentsline{toc}{section}{#1}{\large\color{teal}#2\par}\medskip}
+\newcommand{\subhead}[1]{\par\smallskip{\large\bfseries\color{ink}#1}\par}
+\newtcolorbox{infobox}{colback=pale,colframe=teal,boxrule=0pt,leftrule=2pt,arc=0pt,top=3pt,bottom=3pt}
+\newtcolorbox{mathbox}{colback=mint,colframe=teal,boxrule=0pt,leftrule=2pt,arc=0pt,top=1pt,bottom=1pt}
+\begin{document}
+\color{ink}
+
+
+{\Huge\bfseries\color{ink} How D-AGP works\par}\medskip{\Large\color{teal} A guide to pruning and damping\par}\medskip The decoder has two jobs. It must decide which symbols deserve a closer look and how much to trust a new answer when it tries again.
+
+\subhead{Pruning saves work}
+
+At each position, 256 different symbols could explain the observations. A quick estimate gives each one a weight. Pruning keeps a shortlist for the expensive calculation. A difficult position can keep many more candidates than an easy one.\par
+
+\subhead{Damping controls how fast beliefs change}
+
+If the first attempt fails, the decoder gets advice from parity checks. Damping blends the latest answer with the feedback it used last time. This slows large swings in confidence. A previously excluded candidate can still come back.\par
+
+\subhead{Follow one block through the decoder}
+
+\begin{enumerate}
+
+\item \textbf{Estimate once} — Use the reads to score all 256 symbols at each position.
+
+\item \textbf{Prune} — Combine those scores with feedback and make a shortlist.
+
+\item \textbf{Check the reads} — Run the detailed inner decoder on shortlisted symbols.
+
+\item \textbf{Check the code} — Use parity constraints across all 2,048 positions.
+
+\item \textbf{Stop or repeat} — If checks fail and rounds remain, damp and return to step 2.
+
+\end{enumerate}
+
+\begin{infobox}Reading guide   /   Pages 2–5 explain the decisions with examples. Pages 6–9 give the math behind them. Page 10 maps the full loop to the source files.\end{infobox}
+
+This guide follows the D-AGP option in posterior\_run.py. It uses the current LDPC posterior for feedback. The older benchmark.py uses extrinsic information alone. Page 9 explains the difference.\par
+
+\manualpage{What is a symbol here?}{A symbol is a recipe for drawing DNA bases. The decoder sees many noisy samples from the recipe and tries to recover its identity.}
+
+\subhead{One recipe, many possible observations}
+
+The w41 alphabet assigns each of four portions, sized 1, 2, 4 and 8 out of 15, to A, C, G or T. Portions can go to the same base. The four independent choices give 4 \ensuremath{\times} 4 \ensuremath{\times} 4 \ensuremath{\times} 4 = 256 distinct recipes. Each has an ID from 0 to 255.\par
+
+For example, symbol 58 gives one portion to A, two to T and both the four and eight portions to G. The chance of drawing C is zero before channel errors.\par
+
+\begin{center}\colorbox{orange!80}{\strut A 1/15}\colorbox{teal!25}{\strut\makebox[.52\linewidth]{G 12/15}}\colorbox{blue!15}{\strut T 2/15}\end{center}
+
+Across 100 reads, expect about 7 A, 0 C, 80 G and 13 T on average before errors. Individual samples vary. A single observed G could fit many recipes.\par
+
+\subhead{Why counting a column can mislead you}
+
+An insertion or deletion shifts the rest of a read. Below, the third observed base in the shorter read came from the fourth input position.\par
+
+{\small\rowcolors{2}{pale}{white}\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=0.75\hsize}X>{\raggedright\arraybackslash\hsize=1.1942\hsize}X>{\raggedright\arraybackslash\hsize=1.0558\hsize}X@{}}\toprule
+
+\textbf{Sequence} & \textbf{Bases in observed order} & \textbf{Origin of third base} \\\midrule
+
+Original & A     C     G     T     A & Position 3 \\
+
+Delete C & A     G     T     A & Position 4 \\
+
+Duplicate C & A     C     C     G     T     A & Position 2 \\
+
+\bottomrule\end{tabularx}}\par
+
+The difference between the number of bases emitted and the number of inputs processed is called drift. A deletion lowers drift by one. A duplication raises it by one. A substitution changes a base without moving later positions.\par
+
+\begin{infobox}The project simulates 16 words of 128 symbols, each observed through 100 reads. The inner decoder works word by word. The outer error-correcting code connects all 2,048 symbols, so distant positions can help resolve a local ambiguity.\end{infobox}
+
+\manualpage{Which symbols get through?}{Every position gets its own shortlist. The cutoff is shared for one channel setting, but the number of symbols above it can change at every round.}
+
+\subhead{1   Combine two sources of information}
+
+Let S be the quick estimate from the reads and F the feedback from the previous round. Each is a list of 256 nonnegative weights adding to one. Initially F is uniform, so the screening distribution Q equals S.\par
+
+\begin{mathbox}\[Q(c)=\frac{S(c)F(c)}{\sum_j S(j)F(j)}\]\end{mathbox}
+
+This division is called normalization. Without it, even strong candidates could fall below a fixed cutoff just because the products are small.\par
+
+\subhead{2   Keep every weight at or above the cutoff}
+
+Here is a four-symbol example with an illustrative cutoff of 10\%. The products sum to 0.20. Dividing each by 0.20 gives the new screening weights.\par
+
+{\small\rowcolors{2}{pale}{white}\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=0.8654\hsize}X>{\raggedright\arraybackslash\hsize=0.8769\hsize}X>{\raggedright\arraybackslash\hsize=1.2115\hsize}X>{\raggedright\arraybackslash\hsize=1.0154\hsize}X>{\raggedright\arraybackslash\hsize=0.9462\hsize}X>{\raggedright\arraybackslash\hsize=1.0846\hsize}X@{}}\toprule
+
+\textbf{Symbol} & \textbf{Read S} & \textbf{Feedback F} & \textbf{Product} & \textbf{Q} & \textbf{Decision} \\\midrule
+
+A & 50\% & 10\% & 0.050 & 25\% & Keep \\
+
+B & 30\% & 20\% & 0.060 & 30\% & Keep \\
+
+C & 15\% & 55\% & 0.0825 & 41.25\% & Keep \\
+
+D & 5\% & 15\% & 0.0075 & 3.75\% & Prune \\
+
+\bottomrule\end{tabularx}}\par
+
+A–D label recipes here. If all candidates fall below the cutoff, keep every symbol tied for the highest weight. If all qualify, keep them all. There is no fixed list size.\par
+
+\subhead{3   Pass the surviving feedback to the inner decoder}
+
+Set D’s feedback to zero and divide the remaining entries of F by 0.85. The inner decoder receives 11.76\%, 23.53\%, 64.71\% and 0\%. Q chooses membership. The surviving F values determine the prior used for detailed decoding.\par
+
+\begin{infobox}The real cutoff comes from calibration on known symbols (page 7). Changing the cutoff affects work and the risk of excluding the correct recipe.\end{infobox}
+
+\manualpage{How far should belief move?}{Damping means taking a smaller step toward the newest answer. D-AGP takes that step halfway in log odds, which can differ from halfway in probability.}
+
+\subhead{A change from 50\% to 90\%}
+
+Suppose two recipes are equally likely under the old feedback. After using the reads and the parity checks, the decoder now favors the first by 90\% to 10\%. This new distribution is called the posterior.\par
+
+\noindent\makebox[1.5in][l]{\textbf{Old feedback}}\textcolor{teal}{\rule{1.85in}{12pt}}\textcolor{pale}{\rule{1.85in}{12pt}}\enspace 50\%\par
+
+\noindent\makebox[1.5in][l]{\textbf{New posterior}}\textcolor{teal}{\rule{3.33in}{12pt}}\textcolor{pale}{\rule{0.36999999999999994in}{12pt}}\enspace 90\%\par
+
+\noindent\makebox[1.5in][l]{\textbf{Damped feedback}}\textcolor{teal}{\rule{2.7750000000000004in}{12pt}}\textcolor{pale}{\rule{0.925in}{12pt}}\enspace 75\%\par
+
+Teal shows the first recipe. The remaining width is the second recipe. Direct feedback would use 90\%. An arithmetic average would give 70\%. The actual update gives 75\%.\par
+
+\subhead{Work it out by hand}
+
+\begin{mathbox}\[F_{\rm new}(c)=\operatorname{normalize}\!\left[\sqrt{F_{\rm old}(c)P(c)}\right]\]\end{mathbox}
+
+For the first recipe, the square root of 0.50 \ensuremath{\times} 0.90 is 0.6708. For the second, the square root of 0.50 \ensuremath{\times} 0.10 is 0.2236. Divide by their sum, 0.8944, to get 0.75 and 0.25. The same calculation works for all 256 entries.\par
+
+In odds, the old answer was 1 to 1 and the latest answer is 9 to 1. The geometric mean is the square root of 1 \ensuremath{\times} 9, or 3 to 1. That gives the same 75\%.\par
+
+\subhead{Why slow down?}
+
+Each round reuses the same reads. An overconfident mistake can narrow the next shortlist and reinforce itself. Damping reduces a sudden shift in log odds, but can also slow a correct reversal. It cannot guarantee convergence.\par
+
+\begin{infobox}The first update uses the normalized square root of the posterior because the old feedback is uniform. Later updates use the previous full feedback, including symbols excluded from the last inner pass. A block that passes immediately never uses damping.\end{infobox}
+
+\manualpage{The return of symbol 58}{In one simulated block, the first shortlist missed the correct answer at 52 positions. All 52 answers made it back onto their lists in round two.}
+
+\subhead{Zoom in on position 1,016 (counting from zero)}
+
+The transmitted recipe was 58, the example on page 2. The decoder did not know this. Its initial screening weight was only 0.000715\%, far below the calibrated cutoff of 0.069236\%. It kept 24 other symbols.\par
+
+{\small\rowcolors{2}{pale}{white}\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=0.8462\hsize}X>{\raggedright\arraybackslash\hsize=1.2212\hsize}X>{\raggedright\arraybackslash\hsize=0.7596\hsize}X>{\raggedright\arraybackslash\hsize=1.2212\hsize}X>{\raggedright\arraybackslash\hsize=0.9519\hsize}X@{}}\toprule
+
+\textbf{Recipe ID} & \textbf{Round 1 weight} & \textbf{First list} & \textbf{Round 2 weight} & \textbf{Second list} \\\midrule
+
+58 & 0.000715\% & Out & 99.654\% & In \\
+
+162 & 1.9355\% & In & 0.14587\% & In \\
+
+178 & 1.4351\% & In & 0.08932\% & In \\
+
+50 & 3.1424\% & In & 0.06820\% & Out \\
+
+\bottomrule\end{tabularx}}\par
+
+Only four of 256 rows are shown. Recipe 50 barely missed the second cutoff. The other three shown here were the entire second shortlist.\par
+
+\subhead{How did such a weak candidate recover?}
+
+The inner decoder reserved 1\% for 232 omitted symbols, giving each 0.01 / 232, or about 0.0000431 in probability. This small value let the parity checks make a case for recipe 58 even though the first inner pass skipped it.\par
+
+Those checks overwhelmingly favored 58. After damping, its feedback was about 0.99992. The other recipes received so little feedback that, after multiplying by S and normalizing across all 256 symbols, recipe 58 took 99.654\% of Q.\par
+
+\subhead{What changed across the whole block?}
+
+{\small\rowcolors{2}{pale}{white}\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=0.6154\hsize}X>{\raggedright\arraybackslash\hsize=1.0\hsize}X>{\raggedright\arraybackslash\hsize=1.1923\hsize}X>{\raggedright\arraybackslash\hsize=0.9038\hsize}X>{\raggedright\arraybackslash\hsize=1.2885\hsize}X@{}}\toprule
+
+\textbf{Round} & \textbf{Mean list size} & \textbf{Correct IDs kept} & \textbf{LDPC steps} & \textbf{Wrong IDs at end} \\\midrule
+
+1 & 109.10 & 1,996 / 2,048 & 20 & 50 \\
+
+2 & 2.12 & 2,048 / 2,048 & 2 & 0 \\
+
+\bottomrule\end{tabularx}}\par
+
+The outer decoder can select a symbol outside the shortlist. That is why 52 missed candidates and 50 wrong decisions can coexist. This selected example illustrates recovery. Other blocks can fail.\par
+
+Replay   /   posterior\_run.py, CH-1, scale 1.20, block index 1, matrix seed 0. Values rounded.\par
+
+\manualpage{Undoing the effect of drift}{To get the quick estimate S, first infer where each observed base could have come from. Then estimate all 128 mixtures together.}
+
+\subhead{Use read length as a clue}
+
+A read of length L from n inputs ends at drift L \ensuremath{-} n. A 125-base read from 128 inputs ends at \ensuremath{-}3. Many paths can reach \ensuremath{-}3. A table W for that length assigns each observed column a distribution over possible input positions.\par
+
+For CH-1 at scale \ensuremath{\alpha}, duplication, deletion and substitution probabilities are 0.017\ensuremath{\alpha}, 0.040\ensuremath{\alpha} and 0.043\ensuremath{\alpha}. Drift runs from \ensuremath{-}ceil(2n \ensuremath{\times} deletion rate) to ceil(2n \ensuremath{\times} duplication rate). A forbidden move becomes a stay at the boundary.\par
+
+\subhead{Build the table once per possible length}
+
+Let T be the one-step drift transition matrix. Its kth power gives probabilities after k steps. For zero-based input i, the probability of moving from drift d to e, given final drift t = L \ensuremath{-} n, is\par
+
+\begin{mathbox}\[\Pr(d\to e\text{ at }i\mid t)=\frac{(T^i)_{0,d}T_{d,e}(T^{n-i-1})_{e,t}}{(T^n)_{0,t}}\]\end{mathbox}
+
+The factors describe reaching d, making the move and reaching t afterward. A stay adds this probability to W[i,i+d]. A duplication adds it there and at the next column. A deletion emits nothing. Every column of W sums to one.\par
+
+\subhead{Fit the observed counts}
+
+For each length L, let C be its L \ensuremath{\times} 4 base counts and r its number of reads. Let b be the mean recipe after substitutions. Subtract r copies of b from every count row. Sum the following terms over length groups.\par
+
+\begin{mathbox}\[G=\sum_L r_L W_LW_L^\top,\quad B=\sum_L W_L(C_L-r_L b),\quad\Delta=(G+4I)^{-1}B\]\end{mathbox}
+
+G describes overlap between possible origins. B sends centered counts back to the input positions. Each row of \ensuremath{\Delta} estimates a four-base deviation from b. Adding four times the identity is ridge regularization. It limits large corrections when adjacent positions are hard to separate.\par
+
+\manualpage{Turning a fit into a shortlist}{The ridge fit pulls estimates toward the average recipe. The screening model accounts for this shrinkage before it compares candidates.}
+
+\subhead{Predict how each recipe would look after the fit}
+
+R holds all 256 recipes after substitutions. For symbol c, subtract the average row b to get x(c). Let v be the mean of the four column variances of R. Compute these values at position i.\par
+
+\begin{mathbox}\[A=(G+4I)^{-1},\quad h=1-4A_{ii},\quad \sigma^2=vh(1-h)\]\end{mathbox}
+
+The number h is the diagonal entry of AG. It measures how much of a local signal survives the fit. If h is 0.6, compare the observed deviation with 60\% of the candidate deviation. The variance is a Gaussian approximation.\par
+
+\subhead{Convert distance to weight}
+
+\begin{mathbox}\[\begin{aligned} E(c)&=\frac{\lVert\Delta_i-hx(c)\rVert^2}{2\sigma^2}\\S(c)&=\frac{e^{-E(c)}}{\sum_j e^{-E(j)}}\end{aligned}\]\end{mathbox}
+
+The squared distance adds four squared base differences. Small distances earn more weight. Several similar recipes must share it. Subtracting the minimum energy before exponentiation improves stability.\par
+
+\subhead{Set the cutoff using known answers}
+
+For each scale and depth, simulate 48 independent calibration words. At each of 48 \ensuremath{\times} 128 = 6,144 positions, record the negative natural log of S for the transmitted symbol. Use the 97th percentile of those scores as the cutoff \ensuremath{\tau}.\par
+
+\begin{mathbox}\[D(c)=-\ln Q(c),\quad D(c)\leq \max(\tau,\min_j D(j)),\quad q_{\min}=e^{-\tau}\]\end{mathbox}
+
+At scale 1.20 and depth 100, \ensuremath{\tau} was 7.275409, giving a minimum weight of about 0.00069236 before the fallback. Later rounds reuse this cutoff with updated Q. The code normalizes in log space.\par
+
+\begin{infobox}97\% refers to true-symbol scores in calibration. It gives no guarantee on new blocks. A larger score cutoff admits more candidates.\end{infobox}
+
+\manualpage{Inside the detailed decoder}{APP stands for a posteriori probability. The inner routine revisits individual reads and their possible drift paths, using the shortlist to reduce the work.}
+
+\subhead{1   Evaluate each possible drift transition}
+
+At input i and drift d, look at observed column j = i + d. For a possible original base b, let P(y | b) describe the substitution channel. Multiply each observation likelihood by its allowed transition probability.\par
+
+{\small\rowcolors{2}{pale}{white}\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=0.6635\hsize}X>{\raggedright\arraybackslash\hsize=0.6\hsize}X>{\raggedright\arraybackslash\hsize=1.7365\hsize}X@{}}\toprule
+
+\textbf{Event} & \textbf{Next drift} & \textbf{Observation likelihood given b} \\\midrule
+
+Delete & d \ensuremath{-} 1 & 1   (nothing observed) \\
+
+Stay & d & P(y at j given b) \\
+
+Duplicate & d + 1 & P(y at j given b) \ensuremath{\times} P(y at j+1 given b) \\
+
+\bottomrule\end{tabularx}}\par
+
+\subhead{2   Pass information in both directions}
+
+The forward pass starts at drift zero and carries evidence from earlier positions. The backward pass starts at the observed final drift and carries evidence from later positions. Each sums over allowed paths and rescales the drift weights.\par
+
+At a position, each read gives four base weights. Take their dot product with a recipe to get that read’s support for it. When helping read r, multiply the supports from all other reads by the masked prior, then average the recipes with those weights. Leaving r out avoids immediately returning its own vote.\par
+
+\subhead{3   Combine and restore the full alphabet}
+
+For each read, combine the forward weight, transition likelihood and backward weight to obtain four base weights U. Let \ensuremath{\theta}(c) be the original recipe. For retained symbols, the final output uses the product across reads, evaluated in log space.\par
+
+\begin{mathbox}\[\gamma(c)=\operatorname{normalize}\!\left[\prod_r(U_r\cdot\theta(c))\right]\]\end{mathbox}
+
+The local prior already helps the passes. The output step adds no extra local prior factor. If K < 256, multiply the retained weights by 0.99 and assign each omitted symbol 0.01 / (256 \ensuremath{-} K). If K = 256, use the full result unchanged.\par
+
+\begin{infobox}This 256-entry output is called gamma in the code. The 1\% reserve keeps alternatives available to the outer decoder. Damping is a separate operation.\end{infobox}
+
+\manualpage{What the parity checks add}{The outer decoder looks for a combination of symbols that obeys all 768 parity equations. A recipe that looks unlikely on its own can fit its neighbors.}
+
+\subhead{A small example of a parity constraint}
+
+Imagine three bits whose sum must be even. If the first two are very likely 1 and 0, the third should be 1. That message to the third bit comes from the other two bits. It can disagree with the third bit’s own observation.\par
+
+The real low-density parity-check (LDPC) code uses 256 possible values per symbol. It multiplies symbols by coefficients in the finite field GF(256) and combines them by bitwise XOR. Each position participates in two checks.\par
+
+\subhead{Two messages, then a decision}
+
+Each outer call starts with uniform check messages. A position sends a check its inner evidence times the message from its other check. A check returns support for each symbol by summing over compatible assignments of its other positions. The implementation uses a Walsh–Hadamard transform to speed up these sums.\par
+
+\begin{mathbox}\[\begin{aligned}E&=\operatorname{normalize}(m_1\odot m_2)\\P&=\operatorname{normalize}(\max(\gamma,10^{-12})\odot E)\end{aligned}\]\end{mathbox}
+
+Products are entry by entry. Each returned check message is floored at 10 to the power \ensuremath{-}13 before normalization. The posterior includes the position’s inner evidence. Extrinsic information leaves that direct factor out.\par
+
+\subhead{When does the loop stop?}
+
+Choose the largest posterior at every position. The syndrome is the list of parity-check results. All zeros ends decoding immediately. A valid codeword may still be the wrong one, so the simulation also compares it with the transmitted block.\par
+
+If 20 check iterations fail, use the damped posterior for the next round. Stop after at most 20 rounds, returning the last decision even if the checks still fail.\par
+
+\begin{infobox}Version detail   /   posterior\_run.py damps P. The earlier benchmark.py damps E. These choices can lead to different shortlists even on identical reads.\end{infobox}
+
+\manualpage{The full loop in one place}{Read each line as acting separately at every symbol position unless it mentions the whole block. Normalize means divide by the sum over symbols.}
+
+\begin{infobox}\small\begin{verbatim}
+
+Calibrate the cutoff for the channel and read depth.
+
+Compute S from the received words once.
+
+Set F to uniform over 256 symbols.
+
+
+
+For rounds 1 through 20:
+
+    Q = normalize(S * F)
+
+    keep every Q at least min(exp(-cutoff), max(Q))
+
+    prior = normalize(F on kept IDs, zero elsewhere)
+
+    gamma = inner APP using prior
+
+    if any IDs omitted, share 1% with them (page 8)
+
+    run LDPC on gamma for up to 20 iterations
+
+    if checks pass or round is 20, return last guess
+
+    P = normalize(max(gamma, 1e-12) * extrinsic)
+
+    F = normalize(square root of (F * P))
+
+    reconsider all 256 IDs in the next round
+
+\end{verbatim}
+\end{infobox}
+
+\subhead{Where to find each step}
+
+{\small\rowcolors{2}{pale}{white}\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=0.6346\hsize}X>{\raggedright\arraybackslash\hsize=1.3654\hsize}X@{}}\toprule
+
+\textbf{Project file} & \textbf{What to look for} \\\midrule
+
+experiment.py & exact\_weights builds length-conditioned origin tables. \\
+
+tune.py  +  study.py & statistics and scores fit S. setup calibrates the cutoff. \\
+
+fast.py & inner caches scores, masks priors and reserves 1\%. \\
+
+kernels.cpp & app and ldpc run the two message-passing routines. \\
+
+posterior\_run.py & decode controls stopping and the damped update. \\
+
+\bottomrule\end{tabularx}}\par
+
+To reproduce page 5, use the seed-zero matrix and sample(120, 1) in the posterior experiment. Inspect position 1016 in the flattened prior returned by each inner call. The stored block summary alone does not contain individual shortlists.\par
+
+\small Baseline / Kaneko \& Shibata, IEEE Access (2026), \href{https://doi.org/10.1109/ACCESS.2026.3672396}{DOI 10.1109/ACCESS.2026.3672396}.
+
+\end{document}

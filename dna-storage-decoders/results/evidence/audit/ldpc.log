@@ -1,0 +1,17 @@
+65536 products, 255 inverses OK
+seed 0 rank 768, H G = 0 for all 1280 columns, 12 encodes and mutations OK. Four-cycles 3
+direct vs native iteration 1 ext/post max 7.63e-17 5.55e-16 decisions differing 0 parity False
+direct vs native iteration 2 ext/post max 7.63e-17 7.77e-16 decisions differing 0 parity False
+direct vs native iteration 3 ext/post max 1.01e-16 7.77e-16 decisions differing 0 parity False
+NumPy FFT-SPA vs direct final iteration OK
+corruptions 0 corrected in 1
+corruptions 80 corrected in 3
+single nonuniform input, all extrinsic rows uniform, posterior preserves that input
+seed 1 rank 768, H G = 0 for all 1280 columns, 12 encodes and mutations OK. Four-cycles 4
+direct vs native iteration 1 ext/post max 8.33e-17 6.66e-16 decisions differing 0 parity False
+direct vs native iteration 2 ext/post max 9.02e-17 6.11e-16 decisions differing 0 parity False
+direct vs native iteration 3 ext/post max 9.37e-17 8.88e-16 decisions differing 0 parity False
+NumPy FFT-SPA vs direct final iteration OK
+corruptions 0 corrected in 1
+corruptions 80 corrected in 3
+single nonuniform input, all extrinsic rows uniform, posterior preserves that input

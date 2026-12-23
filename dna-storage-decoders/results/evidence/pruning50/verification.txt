@@ -1,0 +1,6 @@
+Verified all 10,300 measured outcomes, summary counts, paired comparisons and round populations.
+Checked all 800 independent decoder replays against per-block records.
+Family decoder matched Q99.9 at r=50, alpha=0.95, index=0, rounds=4.
+Family decoder matched Adaptive at r=60, alpha=1.00, index=0, rounds=3.
+Family decoder matched Adaptive at r=70, alpha=1.05, index=0, rounds=2.
+Family decoder matched Q97 at r=100, alpha=1.20, index=0, rounds=1.

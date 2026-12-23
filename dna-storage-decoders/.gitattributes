@@ -1,0 +1,5 @@
+# Preserve the source and input bytes pinned by the experimental protocols.
+code/** -text
+results/** -text
+docs/** -text
+tools/layout.csv -text

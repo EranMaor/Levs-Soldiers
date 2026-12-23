@@ -1,0 +1,18 @@
+{
+  "source": "b4ff6a697d5c4913f195873d617fccdd26518d03dbb94cb1bf30a24a3622155d",
+  "python": "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]",
+  "numpy": "2.3.5",
+  "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "thresholds": {
+    "agp1": 8.115878785976479,
+    "agp": 7.1495588272160715,
+    "agp5": 6.753836827839326
+  },
+  "methods": [
+    "full",
+    "gd64",
+    "agp"
+  ],
+  "depth": 50,
+  "alpha": 1.0
+}

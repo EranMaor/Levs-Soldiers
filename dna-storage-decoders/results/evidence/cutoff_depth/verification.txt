@@ -1,0 +1,4 @@
+Checked 6740 distinct method runs on 1160 new blocks, all summary totals and all paired outcomes.
+Checked the opt-in decoder on 46 inputs, covering each of the 38 conditions and every block failed by any method.
+Outcomes and iteration counts matched in both replays. Failures for selected = 1, retry = 0.
+The 50-read retry option also matched the earlier replay at alpha 0.95, index 0.

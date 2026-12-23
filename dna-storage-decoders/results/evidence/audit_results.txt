@@ -1,0 +1,12 @@
+0.6 reversed tails out of range 19
+max difference 2.836619827917275e-14 MAP mismatches 0
+0.8 reversed tails out of range 21
+max difference 2.7200464103316335e-14 MAP mismatches 0
+0.9 reversed tails out of range 25
+max difference 2.8754776337791554e-14 MAP mismatches 0
+1.0 reversed tails out of range 20
+max difference 3.2529534621517087e-14 MAP mismatches 0
+max difference 4.451994328746878e-14 MAP mismatches 0
+Ignoring prior changes MAP at 11 positions, max delta 0.3944481836581183
+1.2 reversed tails out of range 15
+max difference 3.197442310920451e-14 MAP mismatches 0

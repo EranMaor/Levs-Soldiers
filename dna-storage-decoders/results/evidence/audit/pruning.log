@@ -1,0 +1,9 @@
+1.05 none avg candidates 97.1474609375 max diff 1.0880185641326534e-14
+1.05 ext avg candidates 1.00537109375 max diff 0.0
+1.05 post avg candidates 1.0009765625 max diff 0.0
+1.2 none avg candidates 110.59619140625 max diff 9.048317650695026e-15
+1.2 ext avg candidates 42.60595703125 max diff 6.439293542825908e-15
+1.2 post avg candidates 6.34765625 max diff 6.439293542825908e-15
+1.35 none avg candidates 113.349609375 max diff 8.93729534823251e-15
+1.35 ext avg candidates 68.1923828125 max diff 1.3433698597964394e-14
+1.35 post avg candidates 8.962890625 max diff 1.099120794378905e-14

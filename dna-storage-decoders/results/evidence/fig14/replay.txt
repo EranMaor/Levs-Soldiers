@@ -1,0 +1,5 @@
+alpha 1.10, block 3
+round 1 same incoming prior, max APP difference 1.5931700403370996e-14 MAP disagreements 0
+LDPC iterations 20 20 disagreements 0 symbol errors 1091 1091 max feedback difference 3.540206671148738e-07
+round 2 same incoming prior, max APP difference 1.2279066652354231e-13 MAP disagreements 0
+LDPC iterations 20 20 disagreements 0 symbol errors 1485 1485 max feedback difference 3.394154735048005e-09

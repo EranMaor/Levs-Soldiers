@@ -1,0 +1,379 @@
+\documentclass[conference,letterpaper]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{csquotes}
+\usepackage{newtxtext,newtxmath}
+\usepackage{microtype,booktabs,array,graphicx,cite,balance}
+\usepackage[hidelinks,pdfauthor={Anonymous},pdftitle={D-AGP Decoding for Composite-Symbol DNA Storage With Synchronization Errors}]{hyperref}
+\newcommand{\normop}{\mathcal{N}}
+\newcommand{\given}{\mathrel{|}}
+\newcommand{\fig}[2]{\includegraphics[width=#1]{figures/#2.pdf}}
+\urlstyle{same}
+\newcommand{\doi}[1]{doi: \href{https://doi.org/#1}{\nolinkurl{#1}}}
+\hyphenation{non-bi-na-ry de-cod-er de-cod-ing re-en-try sym-bol syn-chro-ni-za-tion}
+\begin{document}
+\title{D-AGP Decoding for Composite-Symbol DNA\\Storage With Synchronization Errors}
+\author{\IEEEauthorblockN{Anonymous manuscript}}
+\maketitle
+
+\begin{abstract}
+A composite DNA symbol specifies a distribution over four bases. With insertions and deletions, a decoder must infer both the contributing positions and the transmitted symbols. We study D-AGP, a decoder that estimates a candidate set from read lengths and base counts, runs a synchronization-aware inner decoder on that set, and uses damped feedback from a nonbinary low-density parity-check code to revise the candidates. On 700 simulated blocks with 100 reads per word, D-AGP used 1,503 decoder seconds versus 2,719 for an equally damped full-alphabet decoder, a $1.81\times$ speedup. The two methods failed on 67 and 74 blocks, respectively. The paired difference in block error rate was inconclusive. Screening reduced aggregate time at each tested depth from 60 to 100 reads. At 50 reads, screening increased runtime by 60\% and failures from 7 to 65 in 800 trials. Stage measurements show how additional LDPC iterations can outweigh savings in inner decoding. These results identify a read-depth dependence that a single aggregate time comparison obscures.
+\end{abstract}
+\begin{IEEEkeywords}
+Composite DNA storage, synchronization errors, iterative decoding, alphabet pruning, nonbinary LDPC codes.
+\end{IEEEkeywords}
+
+\section{Introduction}
+At one position in a composite DNA word, different copies can carry different bases by design. An individual base therefore supplies only partial evidence about the stored symbol. Composite alphabets exploit this mixture to encode more information per position \cite{anavy}. Estimating a mixture becomes harder when a deletion or duplication changes which position generated an observed base.
+
+A synchronization-aware decoder can track alignment uncertainty using a drift state. For the 256-symbol alphabet studied by Kaneko and Shibata \cite{kaneko}, an inner a posteriori probability (APP) calculation exchanges evidence across many reads and an outer nonbinary code corrects symbol errors. Even when the reads strongly favor a small subset of symbols, a full-alphabet calculation considers every candidate. How much of that work can be removed before the outer decoder consumes the savings in retries?
+
+We address this question by separating the choice of candidates from the more expensive calculation of their evidence. First, we estimate each position's composition by solving a regularized linear system derived from read lengths. Second, we use these estimates and the current outer feedback to select candidates for the inner calculation. Third, we temper changes in feedback using a geometric mean. We denote the screened decoder by AGP and its damped version by D-AGP.
+
+The evaluation isolates two effects. Comparing D-AGP with undamped AGP measures the effect of damping in a screened decoder. Comparing D-AGP with damped full-alphabet APP (D-APP) measures the incremental effect of screening, including all downstream decoding work. We report both comparisons on identical observations and count wrong codewords even when they satisfy every parity check.
+
+\subsection{Related work}
+Soft-decision composite-letter decoders use uncertainty in estimated mixture information \cite{xu}. Composite Hedges Nanopores searches over sequence hypotheses in the presence of synchronization errors \cite{zhao}. Trellis BMA addresses coded trace reconstruction using multiple noisy reads \cite{trellis}. These approaches differ in the object of inference and in the evidence carried between stages.
+
+Our starting point is the segmented APP schedule of \cite{kaneko}. The proposed screen acts on the alphabet at each position. It leaves the drift range and the full 256-entry outer messages intact. Updating those messages through a graph with cycles makes the choice of feedback material \cite{factor,heskes}. We distinguish posterior recycling from conventional extrinsic feedback throughout the experiments.
+
+\section{System Model}
+\subsection{Alphabet and outer code}
+A symbol $c_i\in\mathrm{GF}(256)$ indexes a row $\theta_{c_i}$ of a $256\times4$ mixture matrix. In the $w_{41}$ alphabet, four portions of sizes $1,2,4,8$ are assigned independently to the four bases and divided by 15. The $4^4$ assignments give 256 distinct rows. For each of $r$ copies the simulator draws a base independently at each position conditional on $c_i$.
+
+A systematic low-density parity-check (LDPC) code maps $K=1280$ symbols to $N=2048$ symbols. There are $M=768$ checks and the rate is $5/8$. Each coded block comprises 16 words of length $n=128$. The implementation uses column weight two, with 512 checks of degree five and 256 of degree six. The parity coefficients are nonzero elements of $\mathrm{GF}(256)$.
+
+\subsection{Channel and inner decoder}
+We use the simulated CH-1 model of \cite{kaneko}. An error scale $\alpha$ sets deletion, duplication and substitution probabilities to $0.040\alpha$, $0.017\alpha$ and $0.043\alpha$, respectively. Each input base contributes zero, one or two observations. Duplicates originate from the same sampled base. The substitution matrix $S$ follows \cite[Table~2]{kaneko}, with output bases indexing its rows. Drift is the number of emitted bases minus the number consumed. Its limits are
+\begin{equation}
+ d_-=-\lceil 2n p_{\rm del}\rceil,\qquad
+ d_+=\lceil 2n p_{\rm ins}\rceil .
+\end{equation}
+At a boundary the simulator suppresses the prohibited transition. A read of length $\ell$ ends at drift $\ell-n$.
+
+The inner decoder combines forward and backward drift messages with symbol evidence across reads. A message toward one read excludes that read's contribution. The incoming symbol prior enters messages toward reads. The outgoing evidence for a symbol excludes its own direct prior factor. For a screened decoder the prior still affects which symbols receive this calculation. The term \emph{Full APP} denotes the undamped full-alphabet implementation of the segmented schedule. The schedule approximates joint inference over all read alignments.
+
+\section{Damped Alphabet Screening}
+\begin{figure}[t]
+\centering\fig{\columnwidth}{decoder}
+\caption{One word contributes cached screening scores to a block-level decoding loop. The LDPC decoder processes all 16 words together. Only a failed parity check with rounds remaining triggers feedback.}
+\label{fig:flow}
+\end{figure}
+
+\subsection{Estimating composition from uncertain coordinates}
+For read length $\ell$, let $H_\ell(i,j)$ denote the conditional probability that observed base $j$ originated at position $i$. Write $P$ for the bounded drift transition matrix and $e(u,v)=1+v-u$ for the number emitted in the transition from $u$ to $v$. With positions numbered from one, the conditional weights are
+\begin{align}
+ H_\ell(i,j)
+ &=\sum_{u,v}\frac{[P^{i-1}]_{0u}P_{uv}[P^{n-i}]_{v,\ell-n}}
+ {[P^n]_{0,\ell-n}}\nonumber\\
+ &\hspace{4mm}\cdot\mathbf{1}\{i+u\leq j<i+u+e(u,v)\}.
+ \label{eq:origin}
+\end{align}
+For a possible length, each observation has one source position and each column of $H_\ell$ sums to one. These probabilities condition on length alone. They allow pooled estimation without choosing an alignment.
+
+Let $m_\ell$ be the number of reads of length $\ell$, and let $C_\ell$ be the $\ell\times4$ matrix of observed base counts in that group. The expected composition for symbol $a$ after substitution is $v_a=S\theta_a$ in column-vector notation. Let $\bar v$ be the mean of these vectors and let $\mathbf{1}$ denote a column of ones. For each word we form
+\begin{align}
+ G &= \sum_\ell m_\ell H_\ell H_\ell^\top, \\
+ B &= \sum_\ell H_\ell(C_\ell-m_\ell\mathbf{1}\bar v^\top),\\
+ \widehat X &=(G+4I)^{-1}B .
+ \label{eq:ridge}
+\end{align}
+Equation~\eqref{eq:ridge} minimizes a sum of squared composition residuals with a ridge penalty of four. Fitting all positions jointly accounts for overlap between neighboring columns of the length-conditioned observation model.
+
+\subsection{From ridge estimates to candidates}
+Let $h_i=[(G+4I)^{-1}G]_{ii}$ and let $\sigma_v^2$ be the average of the four population variances of the components of $v_a$ over the alphabet. The ridge estimate attenuates the local response, so we compare its $i$th row with a scaled composition,
+\begin{equation}
+ z_i(a)=\frac{\|\widehat X_{i,:}^{\top}-h_i(v_a-\bar v)\|_2^2}
+ {2\sigma_v^2 h_i(1-h_i)} .
+ \label{eq:score}
+\end{equation}
+The denominator supplies a position-dependent variance approximation. The resulting weights $w_i=\normop(\exp(-z_i))$ are a screening heuristic. Here $\normop$ divides a vector by its sum and vector operations are entrywise.
+
+Let $\pi_i$ be the current feedback distribution, initially uniform. We compute $s_i=\normop(w_i\pi_i)$ and retain
+\begin{equation}
+ \mathcal{A}_i=\{a:-\log s_i(a)\leq c\}
+ \ \cup\ \{\arg\max_a s_i(a)\}.
+ \label{eq:mask}
+\end{equation}
+Ties for the maximum are retained. For reproducibility, the fixed rule uses the 97th percentile of the transmitted symbol's initial negative log weight in 48 independent calibration words per $(r,\alpha)$. This gives 6,144 calibration positions per condition. It does not prescribe a list size or guarantee coverage after feedback.
+
+The inner calculation uses $\pi_i$ restricted to $\mathcal{A}_i$ and renormalized. If $k_i=|\mathcal A_i|<256$, the normalized evidence $g_i$ over that list becomes a full outer message
+\begin{equation}
+ L_i(a)=
+ \begin{cases}
+ 0.99g_i(a),&a\in\mathcal A_i,\\
+ 0.01/(256-k_i),&a\notin\mathcal A_i .
+ \end{cases}
+ \label{eq:tail}
+\end{equation}
+For a full list $L_i=g_i$. Assigning finite mass to omitted candidates and rescoring the entire alphabet after feedback allow a symbol to reenter the list.
+
+\subsection{Feedback and stopping}
+The outer decoder applies the transform-domain sum-product algorithm on $\mathrm{GF}(256)$. With two incoming check messages, their normalized product $E_i$ is the extrinsic distribution. The decision belief is
+\begin{equation}
+ B_i^{\rm post}=\normop\big(\max(L_i,10^{-12})\,E_i\big).
+\end{equation}
+The local posterior protocol sets $F_i=B_i^{\rm post}$. The historical extrinsic protocol sets $F_i=E_i$. Damped decoders update
+\begin{equation}
+ \pi_i^{\rm next}=\normop\!\left(\sqrt{\pi_i F_i}\right).
+ \label{eq:damping}
+\end{equation}
+Undamped decoders use $\pi_i^{\rm next}=F_i$. In log odds, \eqref{eq:damping} gives equal weight to the previous prior and the new message. Posterior feedback reuses the inner evidence. The usual factor-to-factor exclusion rule instead returns the extrinsic message \cite{factor}. These conventions may produce quite different retry histories.
+
+Every round starts a new outer decode. The receiver checks the syndrome after each LDPC iteration and stops on success. The limits are 20 LDPC iterations per round and 20 rounds per block. The transmitted symbols enter only offline calibration and post-decode scoring. A single wrong final symbol constitutes a block error, even if the syndrome is zero.
+
+\subsection{Computational cost}
+Let $d=d_+-d_-+1$ and $Q=256$. For one word the main inner terms scale as $O(nrd+r\sum_i k_i)$. Full APP sets every $k_i=Q$. Screening adds $O(nQ)$ per round and a one-time fit. With dense matrices and precomputed length weights, the fit includes forming $G$ in $O(n^2\sum_{\ell:m_\ell>0}\ell)$ and solving \eqref{eq:ridge} in $O(n^3)$. The outer transforms still process all $Q$ entries. Thus a small candidate set can reduce inner work while increasing total time if the decoder needs extra retries.
+
+\section{Experimental Design}
+\subsection{Matched inputs and overlapping analyses}
+Our principal experiment uses 5,900 distinct simulated blocks on one LDPC graph (matrix seed 0). Within a block, all four methods receive the same reads and channel model. Table~\ref{tab:arms} defines the two-by-two comparison. We use three views of these data.
+
+\begin{table}[t]
+\centering
+\caption{Decoder definitions under posterior feedback}
+\label{tab:arms}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Inner alphabet & Direct feedback & Damped feedback\\
+\midrule
+All 256 symbols & Full APP & D-APP\\
+Recomputed candidate set & AGP & D-AGP\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{enumerate}
+\item The \emph{depth grid} covers all 46 conditions in \cite[Fig.~14]{kaneko}, with 100 blocks per point and $r=50,60,\ldots,100$ reads. The range of $\alpha$ differs by depth.
+\item The \emph{waterfall} at $r=100$ has 100 blocks at each $\alpha=1.05,1.10,\ldots,1.35$. It extends the region of rapid growth in block error rate (BLER). Its first 400 blocks are also on the depth grid.
+\item The \emph{lower-error series} at $r=100$ has 1,300 blocks over 13 scales from 0.20 to 1.00. Three hundred of these appear on the depth grid.
+\end{enumerate}
+The union therefore contains $4600+300+1000=5900$ distinct blocks. The appendix gives all 59 point estimates once. Two preliminary posterior studies, an independent two-decoder check, and historical extrinsic results are reported separately.
+
+\begin{figure*}[t]
+\centering\fig{0.97\textwidth}{waterfall}
+\caption{Posterior feedback at 100 reads per word. Each marker represents 100 matched blocks. (a) Observed block error rate (BLER). (b) Summed decoder seconds, including all failed attempts. Equal or nearly equal observations can overlap. At the largest scale the two damped decoders have similar BLER but differ substantially in time.}
+\label{fig:water}
+\end{figure*}
+
+\subsection{Implementation and numerical checks}
+The local implementation uses double precision, compiled APP and LDPC kernels, and five workers on Apple silicon. Prefix and suffix products form leave-one-read-out likelihoods without dividing by a possibly zero factor. Screening skips candidate-specific work while retaining the full drift recursion.
+
+For each depth we compared full and screened APP output with a separate NumPy implementation using uniform and nonuniform priors. All tested hard decisions agreed, with a maximum absolute probability discrepancy below $1.6\times10^{-14}$. Independent checks covered all 65,536 field products, 255 inverses, parity-submatrix rank and the syndromes of all 1,280 generator columns. Explicit check-node convolutions provided a separate test of the transform implementation.
+
+Numerical agreement between implementations does not establish exact inference. In a small enumeration with two positions, four symbols and two one-base reads, the maximum absolute difference between segmented evidence and an exact joint marginal was 0.05691. This example shows why we qualify the term APP. It supplies no bound on the error in the full experiment.
+
+\subsection{Timing and inference}
+A decoder timer includes online preparation, inner APP, LDPC, syndrome checks, feedback and all retries, including failures. It excludes encoding, simulated read generation, offline calibration and file I/O. We report sums of per-block elapsed times. Parallel job duration depends on worker scheduling and is a different quantity.
+
+At 100 reads the main experiments timed the four methods independently with separate caches and rotated the order. For 50--90 reads the two algorithms in each row of Table~\ref{tab:arms} reuse their identical first pass. Each is charged the full first-pass cost and its own subsequent time. All branches carry their own feedback state. We compare timings within a study because system load and implementation details can differ between runs.
+
+We measure speedup by dividing total D-APP time by total D-AGP time on the same blocks. Ratios above one favor screening. For local data we resampled matched block indices 5,000 times within each $(r,\alpha)$ condition, preserving its sample size. We give percentile 95\% intervals. BLER is the proportion of blocks with at least one wrong symbol. We compare paired failures using two-sided exact McNemar tests and report unadjusted $p$-values. The analyses are exploratory. An absence of observed errors gives limited information about rare events. At one fixed condition, zero failures in 100 trials gives a two-sided 95\% Clopper--Pearson upper limit of 3.62\%.
+
+\section{Results With Posterior Feedback}
+\subsection{The 100-read waterfall}
+Fig.~\ref{fig:water} and Table~\ref{tab:water} show the 700-block waterfall. D-AGP used 44.7\% less decoder time than D-APP. Its speedup was $1.81\times$ (95\% interval $1.68$--$1.95$). The mean number of rounds actually increased from 4.53 to 4.63, and the mean LDPC iteration count increased from 79.85 to 80.56. Fewer iterations therefore cannot explain the measured gain. The median block time fell from 1.75 to 1.13~s and the empirical 95th percentile fell from 16.11 to 8.40~s.
+
+\begin{table}[t]
+\centering
+\caption{Waterfall at 100 reads, 700 matched blocks}
+\label{tab:water}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Method & Failed & BLER (\%) & Time (s) & Rounds & LDPC it.\\
+\midrule
+Full APP & 123 & 17.57 & 3622.0 & 6.06 & 111.40\\
+D-APP    & 74 & 10.57 & 2719.2 & 4.53 & 79.85\\
+AGP      & 268 & 38.29 & 2918.6 & 9.18 & 175.26\\
+D-AGP    & 67 & 9.57 & 1502.8 & 4.63 & 80.56\\
+\bottomrule
+\end{tabular}
+\par\smallskip\footnotesize Time is summed. Rounds and LDPC iterations are per-block means.
+\end{table}
+
+On the same 700 inputs, D-AGP recovered 33 blocks on which D-APP failed and lost 26 blocks decoded correctly by D-APP. The BLER difference was $-1.00$ percentage point (paired bootstrap interval $-3.14$ to $+1.14$ points, $p=0.435$). The direction even changed at $\alpha=1.35$, where D-AGP failed on 48 blocks and D-APP on 47. This experiment establishes neither BLER superiority nor equivalence.
+
+The effect of damping within the screened pair was larger. D-AGP recovered 201 AGP failures with no reverse losses and reduced total time by 48.5\%. Compared with undamped Full APP, D-AGP recovered 64 blocks and lost eight, with a $2.41\times$ speedup. That comparison includes the effects of both damping and screening. Eight AGP failures and one D-AGP failure passed the parity check. The D-AGP error at $\alpha=1.35$ included six wrong payload symbols.
+
+\subsection{Read depth changes the tradeoff}
+\begin{table}[t]
+\centering
+\caption{Failures on the six-depth grid of \cite[Fig.~14]{kaneko}}
+\label{tab:grid}
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{@{}rrcrrrr@{}}
+\toprule
+$r$ & Blocks & $\alpha$ range & Full APP & D-APP & AGP & D-AGP\\
+\midrule
+50 & 800 & 0.60--0.95 & 20 & 7 & 359 & 65\\
+60 & 800 & 0.65--1.00 & 14 & 3 & 101 & 4\\
+70 & 800 & 0.70--1.05 & 10 & 6 & 63 & 1\\
+80 & 800 & 0.75--1.10 & 1 & 3 & 29 & 0\\
+90 & 700 & 0.85--1.15 & 4 & 0 & 36 & 1\\
+100 & 700 & 0.90--1.20 & 6 & 3 & 32 & 1\\
+\midrule
+All & 4600 & & 55 & 22 & 620 & 72\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering\fig{.99\columnwidth}{speed}
+\caption{Speedup of D-AGP over D-APP at each read depth on the published grid. Bars show paired 95\% bootstrap intervals. Each estimate uses the error scales in Table~\ref{tab:grid}.}
+\label{fig:speed}
+\end{figure}
+
+The overall depth-grid comparison hides a sharp change at low coverage. Across 4,600 blocks D-AGP used 4,123.0~s compared with 4,772.5~s for D-APP. It also failed on 72 blocks versus 22. Screening recovered 17 failures and introduced 67, an absolute BLER increase of 1.09 percentage points. A faster aggregate result thus came with a material reliability cost.
+
+At 50 reads, D-AGP recovered four D-APP failures and lost 62 previously successful blocks ($p=2.08\times10^{-14}$). Its observed BLER rose from 0.875\% to 8.125\%. At $\alpha=0.95$ alone the counts were 5 and 46 failures per 100 blocks. D-AGP was slower at this depth, with a speedup of only $0.62\times$ (Fig.~\ref{fig:speed}).
+
+At each depth from 60 to 100 reads the aggregate speedup exceeded one. On these 3,800 blocks D-AGP used 2,740.7~s and D-APP used 3,910.4~s, a ratio of $1.43\times$ (95\% interval $1.37$--$1.48$). Failure counts were seven and 15, with 13 recoveries and five losses ($p=0.096$). We identified this depth split after examining the observations. Different depths cover different error scales, so these data cannot locate a universal transition in $r$.
+
+\subsection{Where the time goes}
+\begin{figure}[t]
+\centering\fig{.99\columnwidth}{stages}
+\caption{Per-block time for the two damped methods at three depths. Each pair shares a scale distribution. Other time includes online preparation, feedback and calls between stages.}
+\label{fig:cost}
+\end{figure}
+
+At 50 reads, screening reduced the sum of inner APP times from 511.6 to 298.5~s (Fig.~\ref{fig:cost}). Yet the number of blocks entering a second round rose from 272 to 685 out of 800. The mean LDPC iteration count grew from 25.90 to 69.58 and the LDPC total from 342.2 to 900.3~s. First passes saved 28.3~s overall, while subsequent passes added 548.4~s. These measurements account for the reversal in end-to-end runtime.
+
+The greater retry burden is consistent with a weaker initial estimate. Once a symbol is omitted, it receives only a share of the residual probability in \eqref{eq:tail}. Feedback can keep that symbol outside later lists. At $\alpha=0.95$ and 50 reads the mean LDPC effort reached 229.72 iterations for D-AGP versus 73.00 for D-APP. Even at 90 reads D-AGP used more LDPC time, but its 357.0~s saving in the inner calculation more than covered the 45.6~s increase in LDPC work and the screening overhead.
+
+\subsection{Independent inputs at 60--100 reads}
+A second run on the same graph used new inputs and separately timed D-APP and the unchanged D-AGP rule. Each of 38 conditions contributed 20 fresh blocks. Each depth contributed 80 additional blocks at its largest $\alpha$, for 1,160 in total. This design emphasizes the upper endpoints. It excludes 50 reads.
+
+D-AGP failed six times and D-APP five times. Two blocks were recovered and three lost. All failures occurred at upper endpoints. The total times were 1,233.7 and 1,746.2~s, respectively, giving a $1.42\times$ speedup (95\% interval $1.35$--$1.48$). Restricting attention to the 760 equally allocated blocks gave $1.36\times$ ($1.29$--$1.44$). At 60 reads alone the interval was $0.95$--$1.28$. The aggregate result replicated more clearly than a benefit at every individual depth.
+
+\subsection{Lower error scales and reference agreement}
+Across 1,300 blocks at 100 reads and $\alpha\leq1.00$, Full APP, D-APP and D-AGP each had zero observed failures. Their total times were 892.9, 916.9 and 494.4~s. Undamped AGP took 517.3~s and failed twice. In the $\alpha=0.30$ failure, a true symbol returned to the D-AGP candidate set in round five and the block decoded successfully. Reentry is possible, but this example cannot estimate how frequently it occurs.
+
+To check the baseline, we extracted approximate Full APP values from the vector plot in \cite[Fig.~14]{kaneko}. At 100 reads and $\alpha=1.15$, the local Full APP result was 0/100 versus about 6.46\% in the reference. At $\alpha=1.20$ it was 6/100 (exact 95\% interval 2.23--12.60\%) versus about 17.40\%. The reference stops after 100 errors per point. Our design stops after 100 blocks. This difference limits precision, but it does not by itself explain the gap. The original graph realization and exact feedback convention are unavailable. These results support matched comparisons between our implementations. An exact reproduction of the published curve remains unconfirmed.
+
+\section{Historical Results and Sensitivity Checks}
+\subsection{Extrinsic feedback at 100 reads}
+\begin{table}[t]
+\centering
+\caption{Historical extrinsic run, 200 matched blocks per scale}
+\label{tab:ext}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}crrrrrr@{}}
+\toprule
+&\multicolumn{3}{c}{Failed blocks}&\multicolumn{3}{c}{Mean decoder seconds}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+$\alpha$ & Full & D-APP & D-AGP & Full & D-APP & D-AGP\\
+\midrule
+1.05 & 16 & 0 & 0 & 1.59 & 0.70 & 0.62\\
+1.10 & 61 & 4 & 0 & 4.53 & 1.55 & 0.81\\
+1.15 & 93 & 16 & 0 & 6.84 & 2.86 & 1.01\\
+1.20 & 164 & 77 & 0 & 11.49 & 7.56 & 1.47\\
+1.25 & 191 & 156 & 8 & 13.45 & 12.20 & 2.93\\
+1.30 & 200 & 196 & 37 & 14.04 & 13.80 & 5.78\\
+1.35 & 200 & 200 & 134 & 13.98 & 14.07 & 9.34\\
+\midrule
+All & 925 & 649 & 179 & 9.42 & 7.53 & 3.14\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+An earlier 20-round study used extrinsic feedback, matrix seed 1, a different channel stream and four workers on Linux x86-64. It compared Full APP, D-APP and D-AGP. Table~\ref{tab:ext} gives the archived results. The surviving records include the aggregate tables and paired comparisons. The individual trial records were unavailable for a full reanalysis.
+
+On these 1,400 blocks D-AGP corrected 470 D-APP failures and lost none. Its reported speedup was $2.40\times$ (95\% interval $2.32$--$2.49$) over D-APP and $3.00\times$ ($2.89$--$3.12$) over Full APP. One wrong D-AGP codeword at $\alpha=1.35$ passed all checks. The speedup over D-APP had a different source here than in the posterior waterfall. D-AGP averaged 6.08 rounds versus 10.86 for D-APP. Mean inner time fell from 4.01 to 1.17~s and LDPC time from 3.49 to 1.75~s. The first-round totals per block were close, 0.636~s for D-APP and 0.624~s for D-AGP. D-AGP retained 106.6 candidates per position on average in that first pass.
+
+The longer budget mattered. After four rounds the archived failure counts were 925, 779 and 506 for Full APP, D-APP and D-AGP. By round 20, a further 130 D-APP blocks and 327 D-AGP blocks had recovered. Comparing the historical counts directly with the local posterior counts would confound graph, input stream and feedback choice.
+
+\subsection{Matched feedback comparison}
+\begin{table}[t]
+\centering
+\caption{Feedback replay on the same 48 waterfall blocks}
+\label{tab:feedback}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+&\multicolumn{2}{c}{Failures}&\multicolumn{2}{c}{Mean rounds}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Method&Extrinsic&Posterior&Extrinsic&Posterior\\
+\midrule
+Full APP&19&0&8.63&1.71\\
+D-APP&5&0&4.42&1.63\\
+AGP&7&5&5.71&3.92\\
+D-AGP&1&0&2.40&1.81\\
+\bottomrule
+\end{tabular}
+\end{table}
+Table~\ref{tab:feedback} changes only the feedback rule for the first 12 indices at each scale from 1.05 through 1.20. The two branches start from the same first-round messages. Posterior feedback recovered 19 Full APP failures and five D-APP failures. In AGP, three blocks recovered and one newly failed. The D-AGP difference rests on one block. This subset helps explain the sensitivity of full-alphabet decoding to the feedback convention, but it does not identify the convention that produced the published results.
+
+\balance
+\subsection{Preliminary studies}
+In a separate 500-block pilot at 100 reads and $\alpha=0.90$--1.10, posterior Full APP recovered all 51 failures of the earlier extrinsic Full APP run. The posterior counts for Full APP, D-APP, AGP and D-AGP were 0, 0, 4 and 0. Their summed decoder times were 379.1, 367.9, 322.6 and 262.4~s, respectively. A smaller pilot used 12 blocks each at $\alpha=0.60,0.80,0.90,1.00$ and matrix seed 1. All four posterior decoders recovered all 48 blocks. D-AGP took 17.0~s versus 25.3~s for D-APP. In the earlier extrinsic pass on this low-error sample only Full APP failed, on one block. D-AGP used 11.3~s and D-APP 16.9~s.
+
+An exploratory four-round experiment with an earlier implementation yielded 16, 8, 14 and 4 failures on 72 matched inputs for Full APP, D-APP, AGP and D-AGP. The corresponding mean times were 11.78, 10.65, 7.92 and 6.42~s. Adding 108 fresh D-AGP trials brought the total to five failures in 180 blocks (2.78\%, 6.65~s per block). Three of the five failures occurred at $\alpha=1.20$. In a separate 36-block comparison, feedback weights of 0.25, 0.50, 0.75 and 1.00 gave 1, 0, 3 and 8 failures. This development evidence motivated equal log weights.
+
+On the 37 paired inputs that reached a second screened pass in the early comparison, damping increased the mean second-round list size from 13.88 to 41.66 symbols and reduced the mean count of excluded true symbols from 118.38 to 23.00 per block. D-AGP recovered 33 of these blocks versus 23 for AGP. These conditional statistics suggest that preserving alternatives can improve recovery. They describe a selected subset with a shorter decoding budget.
+
+\section{Discussion and Conclusion}
+\begin{table}[t]
+\centering
+\caption{Unique main-study blocks across all 59 conditions}
+\label{tab:main}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Method & Failed / 5900 & BLER (\%) & Time (s) & Undetected\\
+\midrule
+Full APP & 172 & 2.92 & 9233.8 & 0\\
+D-APP & 93 & 1.58 & 7559.6 & 0\\
+AGP & 858 & 14.54 & 11403.2 & 22\\
+D-AGP & 138 & 2.34 & 5588.4 & 4\\
+\bottomrule
+\end{tabular}
+\end{table}
+Table~\ref{tab:main} counts each main-study block once. Of the 138 D-AGP failures, 65 occurred at 50 reads and another 66 at the three highest 100-read error scales. The remaining 48 conditions contributed only seven failures. Changing the mixture of operating points can therefore change the overall comparison. The pooled BLER describes this experimental design. A deployment estimate would require its own distribution of read counts and channel conditions.
+
+The cost of screening includes every later LDPC iteration. At 100 reads, D-AGP almost halved the decoder time of a damped full-alphabet baseline on the waterfall despite similar total LDPC effort. At 50 reads it spent over twice as much time in retries and failed on many more blocks. Measuring only the inner kernel would have missed this reversal.
+
+The evidence has three limits. First, the principal posterior experiments use one parity graph and a simulated channel with known parameters. Additional channel realizations on that graph do not sample graph variability. Second, the finite number of discordant outcomes limits BLER comparisons, particularly near the low-error end. A reliability guarantee would require a prespecified margin and new trials at the intended operating point. Third, absolute timings depend on hardware, implementation and load. The reported ratios compare paired observations within the same experiment.
+
+A useful next test would compare a fixed-size list and a frozen first-pass list at matched mean candidate count. That comparison would separate the value of varying the list size from the value of reconsidering omitted symbols. The present results support a more limited conclusion. At sufficient read depth in the tested model, screening can reduce the time of a damped decoder. At low depth, the cost of lost evidence can dominate.
+
+\subsection*{Data availability}
+The accompanying archive contains 28,112 local posterior decoder records from 7,608 distinct matched inputs, including both pilots and the independent check. It also provides the aggregate historical results, digitized reference values, and scripts to recompute the paired estimates and figures. The feedback audit and numerical replays add no new inputs to these counts.
+
+\begin{thebibliography}{9}
+\bibitem{anavy}
+L. Anavy, I. Vaknin, O. Atar, R. Amit, and Z. Yakhini, \enquote{Data storage in DNA with fewer synthesis cycles using composite DNA letters,} \emph{Nature Biotechnol.}, vol.~37, no.~10, pp.~1229--1236, 2019, \doi{10.1038/s41587-019-0240-x}.
+\bibitem{kaneko}
+H. Kaneko and R. Shibata, \enquote{A posteriori probability calculation for composite-symbol DNA channels with synchronization errors,} \emph{IEEE Access}, vol.~14, pp.~39061--39072, 2026, \doi{10.1109/ACCESS.2026.3672396}.
+\bibitem{xu}
+Y. Xu, L. Ding, S. Wu, and J. Ruan, \enquote{Overcoming the high error rate of composite DNA letters-based digital storage through soft-decision decoding,} \emph{Adv. Sci.}, vol.~11, no.~30, Art.~no.~2402951, 2024, \doi{10.1002/advs.202402951}.
+\bibitem{zhao}
+X. Zhao \emph{et al.}, \enquote{Composite Hedges Nanopores codec system for rapid and portable DNA data readout with high INDEL-correction,} \emph{Nature Commun.}, vol.~15, Art.~no.~9395, 2024, \doi{10.1038/s41467-024-53455-3}.
+\bibitem{trellis}
+S.~R. Srinivasavaradhan, S. Gopi, H.~D. Pfister, and S. Yekhanin, \enquote{Trellis BMA: Coded trace reconstruction on IDS channels for DNA storage,} 2021, \href{https://arxiv.org/abs/2107.06440}{arXiv:2107.06440}.
+\bibitem{factor}
+F.~R. Kschischang, B.~J. Frey, and H.-A. Loeliger, \enquote{Factor graphs and the sum-product algorithm,} \emph{IEEE Trans. Inf. Theory}, vol.~47, no.~2, pp.~498--519, 2001, \doi{10.1109/18.910572}.
+\bibitem{heskes}
+T. Heskes, \enquote{On the uniqueness of loopy belief propagation fixed points,} \emph{Neural Comput.}, vol.~16, no.~11, pp.~2379--2413, 2004, \doi{10.1162/0899766041941943}.
+\end{thebibliography}
+
+\clearpage
+\nobalance
+\onecolumn
+\section*{Appendix\\Pointwise Results for the Main Posterior Experiment}
+\noindent Each row contains 100 matched blocks. For each decoder, $e$ is the number of failed blocks (also BLER in percent) and $T$ is total decoder time in seconds, including retries and failures. Ref.\ gives the approximate Full APP BLER in percent digitized from \cite[Fig.~14]{kaneko}. A dash marks a condition outside that figure. The 59 rows represent 5,900 distinct inputs.
+\par\medskip
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{0.95}
+\begin{tabular*}{0.97\linewidth}{@{\extracolsep{\fill}}rrr rr rr rr rr@{}}
+\toprule
+\multicolumn{3}{c}{Condition and reference}&\multicolumn{2}{c}{Full APP}&\multicolumn{2}{c}{D-APP}&\multicolumn{2}{c}{AGP}&\multicolumn{2}{c}{D-AGP}\\
+\cmidrule(lr){1-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(l){10-11}
+$r$ & $\alpha$ & Ref.\ (\%) & $e$ & $T$ (s) & $e$ & $T$ (s) & $e$ & $T$ (s) & $e$ & $T$ (s)\\
+\midrule
+\input points.tex 
+\bottomrule
+\end{tabular*}
+\end{center}
+\end{document}

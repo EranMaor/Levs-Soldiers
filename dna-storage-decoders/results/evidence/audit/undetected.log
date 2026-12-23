@@ -1,0 +1,5 @@
+alpha 1.2 index 4 round 12 codeword / payload errors 16 8 independent syndrome zero
+alpha 1.2 index 21 round 2 codeword / payload errors 12 10 independent syndrome zero
+alpha 1.1 index 59 round 2 codeword / payload errors 7 6 independent syndrome zero
+alpha 1.2 index 82 round 9 codeword / payload errors 7 6 independent syndrome zero
+alpha 1.2 index 95 round 18 codeword / payload errors 30 18 independent syndrome zero

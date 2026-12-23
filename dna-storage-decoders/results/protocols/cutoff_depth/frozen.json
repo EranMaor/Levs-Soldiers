@@ -1,0 +1,1 @@
+{"search_digest": "54b7f8755f9faf362a7ebb6bdb374b1cee2ce7a3ea7b703c7d9714434c72bd7a", "rule": "minimum number of errors over distinct screening and diagnostic blocks, then minimum total time on regular sample", "winners": {"60": "99.5/99.9", "70": "98.74/99.9", "80": "98/99", "90": "97/99", "100": "97/99"}}

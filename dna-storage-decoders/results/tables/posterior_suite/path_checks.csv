@@ -1,0 +1,13 @@
+a100,index,method,rounds,errors,syndrome_zero,trace
+110,59,Full APP,1,0,1,match
+110,59,D-APP,1,0,1,match
+110,59,AGP,2,7,1,match
+110,59,D-AGP,2,0,1,match
+120,29,D-APP,3,0,1,match
+120,29,Full APP,20,922,0,match
+120,29,D-AGP,20,5,0,match
+120,29,AGP,20,431,0,match
+120,79,Full APP,20,952,0,match
+120,79,D-APP,20,523,0,match
+120,79,AGP,20,192,0,match
+120,79,D-AGP,5,0,1,match

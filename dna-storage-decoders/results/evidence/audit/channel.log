@@ -1,0 +1,18 @@
+1.05 change at same position 0.0 other positions 0.07485533949045203
+nonuniform max difference 2.5979218776228663e-14
+1.1 change at same position 0.0 other positions 1.1716905189695925e-06
+1.15 change at same position 0.0 other positions 8.206919976938565e-09
+nonuniform max difference 2.736699755701011e-14
+1.2 change at same position 0.0 other positions 4.0100288645206206e-09
+1.25 change at same position 0.0 other positions 1.2220702227949687e-09
+1.3 change at same position 0.0 other positions 0.14595855534812174
+1.35 change at same position 0.0 other positions 1.5237811012980274e-14
+nonuniform max difference 4.107825191113079e-13
+1200 reads identical, lower/upper boundary visits [ 24. 170.]
+toy [[0, 1]] max abs difference vs joint 1.1102230246251565e-16
+toy [[0], [1]] max abs difference vs joint 0.05690870199400211
+exact [[0.28653398 0.40491709 0.26099322 0.04755571]
+ [0.28418641 0.41366476 0.25800629 0.04414254]] segmented [[0.26229566 0.45900556 0.23355244 0.04514633]
+ [0.25863847 0.47057346 0.22912862 0.04165945]]
+toy [[0, 1], [0, 1]] max abs difference vs joint 5.225651903417727e-07
+toy [[0], [1], [2, 2]] max abs difference vs joint 0.38944213228977503

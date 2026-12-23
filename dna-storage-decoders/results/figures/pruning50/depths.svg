@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 945" width="1440" height="945">
+<title>How the pruning rules transfer across read depths</title>
+<desc>Cells show failures and total decoder seconds. Methods share blocks within each row. Each read depth uses its own simulated inputs.</desc>
+<rect width="100%" height="100%" fill="white"/>
+<text x="46" y="49" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="#152F45">How the pruning rules transfer across read depths</text>
+<text x="47" y="92" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#4A6276">Cells show failures and total decoder seconds. Methods share blocks within each row. Each read depth uses its own simulated inputs.</text>
+<polyline points="46.00,125.00 1394.00,125.00" fill="none" stroke="#D7E2EA" stroke-width="1"/>
+<text x="48" y="155" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#152F45">Same error scales   /   α = 0.90 and 0.95 combined   /   200 blocks per row</text>
+<text x="62" y="202" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#4A6276">Reads</text>
+<text x="180" y="202" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#4A6276">α</text>
+<text x="345" y="202" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#265995">D-APP</text>
+<text x="577" y="202" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#BD4517">Q97 (original)</text>
+<text x="809" y="202" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#007761">Linear cutoff</text>
+<text x="1041" y="202" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#007761">Q99.9</text>
+<text x="1273" y="202" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#007761">Adaptive quantile</text>
+<polyline points="48.00,224.00 1392.00,224.00" fill="none" stroke="#D7E2EA" stroke-width="1"/>
+<rect x="46" y="227" width="1348" height="46" fill="#EBF2F6"/>
+<text x="70" y="250" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#152F45">50</text>
+<text x="180" y="250" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#4A6276">Both</text>
+<text x="345" y="250" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">7   /   339.6 s</text>
+<text x="577" y="250" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">61   /   649.8 s</text>
+<text x="809" y="250" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">16   /   346.9 s</text>
+<text x="1041" y="250" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">4   /   251.0 s</text>
+<text x="1273" y="250" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">4   /   251.0 s</text>
+<text x="70" y="299" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#152F45">60</text>
+<text x="180" y="299" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#4A6276">Both</text>
+<text x="345" y="299" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">1   /   174.1 s</text>
+<text x="577" y="299" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   133.7 s</text>
+<text x="809" y="299" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   114.8 s</text>
+<text x="1041" y="299" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   118.0 s</text>
+<text x="1273" y="299" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   115.2 s</text>
+<rect x="46" y="325" width="1348" height="46" fill="#EBF2F6"/>
+<text x="70" y="348" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#152F45">70</text>
+<text x="180" y="348" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#4A6276">Both</text>
+<text x="345" y="348" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   119.2 s</text>
+<text x="577" y="348" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   92.8 s</text>
+<text x="809" y="348" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   86.1 s</text>
+<text x="1041" y="348" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   95.2 s</text>
+<text x="1273" y="348" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   86.4 s</text>
+<text x="70" y="397" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#152F45">100</text>
+<text x="180" y="397" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#4A6276">Both</text>
+<text x="345" y="397" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   121.3 s</text>
+<text x="577" y="397" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   80.9 s</text>
+<text x="809" y="397" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   80.9 s</text>
+<text x="1041" y="397" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   98.6 s</text>
+<text x="1273" y="397" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   80.9 s</text>
+<polyline points="48.00,423.00 1392.00,423.00" fill="none" stroke="#D7E2EA" stroke-width="1"/>
+<text x="48" y="485" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#152F45">Largest Figure 14 error scale at each depth   /   100 blocks per row</text>
+<text x="62" y="532" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#4A6276">Reads</text>
+<text x="180" y="532" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#4A6276">α</text>
+<text x="345" y="532" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#265995">D-APP</text>
+<text x="577" y="532" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#BD4517">Q97 (original)</text>
+<text x="809" y="532" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#007761">Linear cutoff</text>
+<text x="1041" y="532" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#007761">Q99.9</text>
+<text x="1273" y="532" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#007761">Adaptive quantile</text>
+<polyline points="48.00,554.00 1392.00,554.00" fill="none" stroke="#D7E2EA" stroke-width="1"/>
+<rect x="46" y="557" width="1348" height="46" fill="#EBF2F6"/>
+<text x="70" y="580" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#152F45">50</text>
+<text x="180" y="580" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#4A6276">0.95</text>
+<text x="345" y="580" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">5   /   199.5 s</text>
+<text x="577" y="580" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">46   /   428.2 s</text>
+<text x="809" y="580" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">14   /   230.9 s</text>
+<text x="1041" y="580" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">2   /   146.5 s</text>
+<text x="1273" y="580" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">2   /   146.5 s</text>
+<text x="70" y="629" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#152F45">60</text>
+<text x="180" y="629" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#4A6276">1.00</text>
+<text x="345" y="629" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">2   /   139.7 s</text>
+<text x="577" y="629" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">4   /   117.6 s</text>
+<text x="809" y="629" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">2   /   98.9 s</text>
+<text x="1041" y="629" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   88.6 s</text>
+<text x="1273" y="629" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   84.0 s</text>
+<rect x="46" y="655" width="1348" height="46" fill="#EBF2F6"/>
+<text x="70" y="678" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#152F45">70</text>
+<text x="180" y="678" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#4A6276">1.05</text>
+<text x="345" y="678" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">5   /   169.1 s</text>
+<text x="577" y="678" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">1   /   96.9 s</text>
+<text x="809" y="678" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">1   /   87.3 s</text>
+<text x="1041" y="678" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   86.9 s</text>
+<text x="1273" y="678" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">1   /   86.6 s</text>
+<text x="70" y="727" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#152F45">100</text>
+<text x="180" y="727" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#4A6276">1.20</text>
+<text x="345" y="727" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">3   /   217.2 s</text>
+<text x="577" y="727" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">1   /   109.0 s</text>
+<text x="809" y="727" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">1   /   109.0 s</text>
+<text x="1041" y="727" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">0   /   116.1 s</text>
+<text x="1273" y="727" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#152F45">1   /   109.0 s</text>
+<polyline points="48.00,753.00 1392.00,753.00" fill="none" stroke="#D7E2EA" stroke-width="1"/>
+<text x="48" y="791" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#4A6276">Linear multiplies the Q97 minimum weight by reads / 100. Adaptive interpolates the calibration percentile from Q99.9 at 50 to Q97 at 100.</text>
+<text x="48" y="832" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#4A6276">Identical policies share measurements at the endpoints. The 50-read samples at α = 0.95 occur in both panels.</text>
+<text x="48" y="882" text-anchor="start" dominant-baseline="central" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#152F45">Small counts give limited precision. The second panel tests each depth near its own upper range, so α varies with depth.</text>
+</svg>

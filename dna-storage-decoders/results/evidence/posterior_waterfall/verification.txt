@@ -1,0 +1,5 @@
+Verified totals and pair counts directly from 300 raw checkpoints.
+1.25 block 16 AGP round 3, 7 symbol errors including 3 payload errors, independent syndrome zero
+1.25 block 76 AGP round 13, 48 symbol errors including 30 payload errors, independent syndrome zero
+1.25 block 78 AGP round 6, 12 symbol errors including 7 payload errors, independent syndrome zero
+1.35 block 27 D-AGP round 17, 15 symbol errors including 6 payload errors, independent syndrome zero

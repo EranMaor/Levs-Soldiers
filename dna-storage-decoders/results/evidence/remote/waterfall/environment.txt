@@ -1,0 +1,6 @@
+Python 3.12.14
+g++ (Debian 14.2.0-19) 14.2.0
+ldd (Debian GLIBC 2.41-12+deb13u4) 2.41
+Architecture:                            x86_64
+Model name:                              AMD EPYC 9V74 80-Core Processor
+400000 100000

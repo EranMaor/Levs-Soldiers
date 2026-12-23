@@ -1,0 +1,6 @@
+Verified 23,600 outcomes and 236 method-by-condition rows.
+Independent endpoint check passed for all four methods 50 95 0
+Independent endpoint check passed for all four methods 60 100 0
+Independent endpoint check passed for all four methods 70 105 0
+Independent endpoint check passed for all four methods 80 110 0
+Independent endpoint check passed for all four methods 90 115 0
