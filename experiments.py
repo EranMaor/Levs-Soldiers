@@ -334,11 +334,58 @@ def smoke_binary_superposition(cfg=None):
     return res
 
 
+def hard_binary_superposition(cfg=None, blocks=20):
+    """Harder binary-alphabet test: paper-length code, several error scales.
+
+    z=2 letters, w41, 16 symbols, LDPC over GF(16), length 2048, 1024 checks.
+    Each alpha runs `blocks` codewords. Uses CH-5 (equal probabilities).
+    """
+    if cfg is None:
+        cfg = get_cfg("smoke")
+    z = 2
+    n = 128
+    N = 2048
+    M = 1024
+    r = 50
+    alphas = (0.2, 0.4, 0.6, 0.8, 1.0, 1.2)
+    THETA = create_alphabet(get_weights("w41"), z)
+    q = len(THETA)
+    code = make_ldpc(N, M, dv=2, seed=1, cache_dir=cfg.cache_dir, q=q)
+    print(
+        f"== harder binary test: z={z}, w41, |Theta|={q}, GF({q}), "
+        f"N={N}, M={M}, K={int(code['K'])}, n={n}, r={r}, {blocks} blocks =="
+    )
+    rng = np.random.default_rng(1)
+    for alpha in alphas:
+        cp = channel_params(5, float(alpha), n=n, z=z)
+        err_count = 0
+        rounds = 0
+        t0 = time.perf_counter()
+        for _ in range(blocks):
+            res = sim_concat_block(
+                code, THETA, cp, r=r, n=n,
+                max_rounds=10, max_iter_outer=20, rng=rng,
+            )
+            err_count += int(res["err"])
+            rounds += int(res["rounds"])
+        bler = err_count / blocks
+        print(
+            f"  alpha={alpha:.1f}  BLER={err_count}/{blocks}={bler:.2f}  "
+            f"mean rounds={rounds / blocks:.2f}  ({time.perf_counter() - t0:.1f} s)"
+        )
+        if bler >= 1.0:
+            break
+    return None
+
+
 if __name__ == "__main__":
     import sys
 
     if len(sys.argv) > 1 and sys.argv[1] == "binary":
         smoke_binary_superposition()
+        print("Done.")
+    elif len(sys.argv) > 1 and sys.argv[1] == "binary-hard":
+        hard_binary_superposition()
         print("Done.")
     else:
         cfg = get_cfg("smoke")
